@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "A": "hexcasting:quenched_allay_shard",
+    "D": "hexcasting:directrix/empty",
+    "E": "minecraft:emerald_block"
+  },
+  "pattern": [
+    " A ",
+    " D ",
+    " E "
+  ],
+  "result": {
+    "count": 1,
+    "id": "slate_work:trade_loci"
+  }
+}

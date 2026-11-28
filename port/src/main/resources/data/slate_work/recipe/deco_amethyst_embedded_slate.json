@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "S": "hexcasting:slate_block",
+    "A": "minecraft:amethyst_shard"
+  },
+  "pattern": [
+    " S ",
+    "SAS",
+    " S "
+  ],
+  "result": {
+    "count": 4,
+    "id": "slate_work:amethyst_embedded_slate"
+  }
+}

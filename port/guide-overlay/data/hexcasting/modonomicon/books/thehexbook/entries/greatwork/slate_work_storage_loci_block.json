@@ -1,0 +1,89 @@
+{
+  "category": "hexcasting:greatwork",
+  "condition": {
+    "advancement": "hexcasting:enlightenment",
+    "flag": "",
+    "type": "hexcasting:guide_visibility"
+  },
+  "hide_while_locked": false,
+  "icon": {
+    "id": "slate_work:storage_loci"
+  },
+  "id": "hexcasting:greatwork/slate_work_storage_loci_block",
+  "name": "slate_work.entry.storage_loci_block",
+  "pages": [
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "storage_loci",
+      "item": {
+        "id": "slate_work:storage_loci"
+      },
+      "text": "guide.slate_work.greatwork.storage_loci_block.0.text",
+      "title": "",
+      "type": "modonomicon:spotlight"
+    },
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "page_1",
+      "text": "guide.slate_work.greatwork.storage_loci_block.1.text",
+      "title": "",
+      "type": "modonomicon:text"
+    },
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "page_2",
+      "text": "guide.slate_work.greatwork.storage_loci_block.2.text",
+      "title": "",
+      "type": "modonomicon:text"
+    },
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "page_3",
+      "text": "guide.slate_work.greatwork.storage_loci_block.3.text",
+      "title": "",
+      "type": "modonomicon:text"
+    },
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "page_4",
+      "text": "guide.slate_work.greatwork.storage_loci_block.4.text",
+      "title": "",
+      "type": "modonomicon:text"
+    },
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "page_5",
+      "recipe": "slate_work:brainsweep/storage_loci_flay",
+      "text": "guide.slate_work.greatwork.storage_loci_block.5.text",
+      "type": "hexcasting:brainsweep"
+    }
+  ],
+  "sort_number": 11,
+  "type": "modonomicon:content",
+  "x": 0,
+  "y": 0
+}

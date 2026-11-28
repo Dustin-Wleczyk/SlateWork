@@ -1,0 +1,19 @@
+{
+  "type": "hexcasting:brainsweep",
+  "blockIn": {
+    "type": "hexcasting:block",
+    "block": "hexcasting:impetus/empty"
+  },
+  "cost": 500000,
+  "entityIn": {
+    "type": "hexcasting:villager",
+    "minLevel": 2,
+    "profession": "minecraft:librarian"
+  },
+  "result": {
+    "id": "slate_work:listening_impetus",
+    "properties": {
+      "facing": "up"
+    }
+  }
+}

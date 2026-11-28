@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "hexcasting:amethyst_dust",
+    "hexcasting:slate",
+    "minecraft:echo_shard"
+  ],
+  "result": {
+    "count": 1,
+    "id": "slate_work:whispering_stone"
+  }
+}

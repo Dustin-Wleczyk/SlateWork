@@ -1,0 +1,17 @@
+{
+  "upstream": "https://github.com/Stick404/SlateWork.git",
+  "pinned_revision": "2b426f218c33152c48fde1a8bddcdae050984bb4",
+  "original_notice_files": {
+    "LICENSE": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef"
+  },
+  "target": {
+    "minecraft": "26.3",
+    "neoforge": "26.3.0.98",
+    "java": 25
+  },
+  "reference_rc3_jar": "slate_work-3.1.0+26.3.1.dev.sha256-f5b6e66ac3aa.jar",
+  "reference_rc3_sha256": "f5b6e66ac3aa9cdda821bb39142bdf0ffbad2f4ce30ff1c1f056b87a38f56522",
+  "upstream_author_attribution": "Unstated. Upstream credits Sophia/Stickia.",
+  "locked_input_manifest": "dependency-lock.json",
+  "additional_packaged_notices": []
+}

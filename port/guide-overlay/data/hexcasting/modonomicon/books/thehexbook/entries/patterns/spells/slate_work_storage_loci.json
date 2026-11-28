@@ -1,0 +1,144 @@
+{
+  "category": "hexcasting:patterns/spells",
+  "condition": {
+    "advancement": "hexcasting:enlightenment",
+    "flag": "",
+    "type": "hexcasting:guide_visibility"
+  },
+  "hide_while_locked": false,
+  "icon": {
+    "id": "hexcasting:slate_amethyst_pillar"
+  },
+  "id": "hexcasting:patterns/spells/slate_work_storage_loci",
+  "name": "slate_work.entry.storage_loci",
+  "pages": [
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "page_0",
+      "text": "guide.slate_work.patterns.spells.storage_loci.0.text",
+      "title": "",
+      "type": "modonomicon:text"
+    },
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "page_1",
+      "text": "guide.slate_work.patterns.spells.storage_loci.1.text",
+      "title": "",
+      "type": "modonomicon:text"
+    },
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "slate_work:store_item",
+      "input": "guide.slate_work.patterns.spells.storage_loci.2.input",
+      "op_id": "slate_work:store_item",
+      "output": "",
+      "text": "guide.slate_work.patterns.spells.storage_loci.2.text",
+      "type": "hexcasting:pattern"
+    },
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "slate_work:get_storage",
+      "input": "",
+      "op_id": "slate_work:get_storage",
+      "output": "guide.slate_work.patterns.spells.storage_loci.3.output",
+      "text": "guide.slate_work.patterns.spells.storage_loci.3.text",
+      "type": "hexcasting:pattern"
+    },
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "slate_work:get_item",
+      "input": "guide.slate_work.patterns.spells.storage_loci.4.input",
+      "op_id": "slate_work:get_item",
+      "output": "",
+      "text": "guide.slate_work.patterns.spells.storage_loci.4.text",
+      "type": "hexcasting:pattern"
+    },
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "page_5",
+      "text": "guide.slate_work.patterns.spells.storage_loci.5.text",
+      "title": "",
+      "type": "modonomicon:text"
+    },
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "slate_work:check_item",
+      "input": "guide.slate_work.patterns.spells.storage_loci.6.input",
+      "op_id": "slate_work:check_item",
+      "output": "guide.slate_work.patterns.spells.storage_loci.6.output",
+      "text": "guide.slate_work.patterns.spells.storage_loci.6.text",
+      "type": "hexcasting:pattern"
+    },
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "slate_work:sort_items",
+      "input": "",
+      "op_id": "slate_work:sort_items",
+      "output": "",
+      "text": "guide.slate_work.patterns.spells.storage_loci.7.text",
+      "type": "hexcasting:pattern"
+    },
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "slate_work:set_macro",
+      "input": "guide.slate_work.patterns.spells.storage_loci.8.input",
+      "op_id": "slate_work:set_macro",
+      "output": "",
+      "text": "guide.slate_work.patterns.spells.storage_loci.8.text",
+      "type": "hexcasting:pattern"
+    },
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "slate_work:read_broadcast",
+      "input": "guide.slate_work.patterns.spells.storage_loci.9.input",
+      "op_id": "slate_work:read_broadcast",
+      "output": "guide.slate_work.patterns.spells.storage_loci.9.output",
+      "text": "guide.slate_work.patterns.spells.storage_loci.9.text",
+      "type": "hexcasting:pattern"
+    }
+  ],
+  "sort_number": 11,
+  "type": "modonomicon:content",
+  "x": 0,
+  "y": 0
+}

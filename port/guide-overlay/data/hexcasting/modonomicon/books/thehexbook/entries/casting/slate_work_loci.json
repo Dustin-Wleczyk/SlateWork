@@ -1,0 +1,46 @@
+{
+  "category": "hexcasting:casting",
+  "condition": {
+    "advancement": "hexcasting:enlightenment",
+    "flag": "mod:slate_work",
+    "type": "hexcasting:guide_visibility"
+  },
+  "hide_while_locked": true,
+  "icon": {
+    "id": "slate_work:ambit_loci"
+  },
+  "id": "hexcasting:casting/slate_work_loci",
+  "load_condition": {
+    "mod_id": "slate_work",
+    "type": "modonomicon:mod_loaded"
+  },
+  "name": "slate_work.entry.loci",
+  "pages": [
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "mod:slate_work",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "page_0",
+      "text": "guide.slate_work.casting.loci.0.text",
+      "title": "",
+      "type": "modonomicon:text"
+    },
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "mod:slate_work",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "page_1",
+      "text": "guide.slate_work.casting.loci.1.text",
+      "title": "",
+      "type": "modonomicon:text"
+    }
+  ],
+  "sort_number": 11,
+  "type": "modonomicon:content",
+  "x": 0,
+  "y": 0
+}

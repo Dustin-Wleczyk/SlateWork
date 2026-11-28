@@ -1,0 +1,13 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="AGPL-3.0-only"
+[[mods]]
+modId="slate_work_acceptance"
+version="1"
+displayName="SlateWork Acceptance"
+[[dependencies.slate_work_acceptance]]
+modId="slate_work"
+type="required"
+versionRange="[3.1.0+26.3.1]"
+ordering="AFTER"
+side="SERVER"

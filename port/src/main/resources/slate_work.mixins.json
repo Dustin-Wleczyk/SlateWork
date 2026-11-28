@@ -1,0 +1,19 @@
+{
+  "required": true,
+  "package": "org.sophia.slate_work.mixins",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "CircleExecutionAccess",
+    "CircleWaveSoundMixin",
+    "CircleCastSoundMixin",
+    "CircleSpeedMixin",
+    "ImpetusScheduleMixin",
+    "MacroSlateMixin",
+    "MixinAkashicLoci",
+    "HotbarCircleMixin",
+    "HotbarWithdrawalMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

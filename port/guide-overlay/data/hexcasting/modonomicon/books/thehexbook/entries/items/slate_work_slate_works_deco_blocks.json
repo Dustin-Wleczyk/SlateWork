@@ -1,0 +1,68 @@
+{
+  "category": "hexcasting:items",
+  "condition": {
+    "advancement": "hexcasting:enlightenment",
+    "flag": "",
+    "type": "hexcasting:guide_visibility"
+  },
+  "hide_while_locked": false,
+  "icon": {
+    "id": "slate_work:slate_plated_edified_planks"
+  },
+  "id": "hexcasting:items/slate_work_slate_works_deco_blocks",
+  "name": "slate_work.entry.deco_blocks",
+  "pages": [
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "page_0",
+      "text": "guide.slate_work.items.slate_works_deco_blocks.0.text",
+      "title": "",
+      "type": "modonomicon:text"
+    },
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "page_1",
+      "recipe_id_1": "slate_work:deco_slate_plated_edified_planks",
+      "recipe_id_2": "slate_work:deco_copper_plated_slate",
+      "text": "",
+      "title1": "",
+      "type": "modonomicon:crafting_recipe"
+    },
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "page_2",
+      "recipe_id_1": "slate_work:deco_amethyst_embedded_slate",
+      "recipe_id_2": "slate_work:replicated_allay_dupe",
+      "text": "",
+      "title1": "",
+      "type": "modonomicon:crafting_recipe"
+    },
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "page_3",
+      "recipe": "slate_work:brainsweep/more_allay_per_allay_flay",
+      "text": "guide.slate_work.items.slate_works_deco_blocks.3.text",
+      "type": "hexcasting:brainsweep"
+    }
+  ],
+  "sort_number": 11,
+  "type": "modonomicon:content",
+  "x": 0,
+  "y": 0
+}

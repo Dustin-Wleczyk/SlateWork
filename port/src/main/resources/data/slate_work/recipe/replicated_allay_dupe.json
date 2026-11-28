@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "slate_work:replicated_allay",
+    "slate_work:replicated_allay"
+  ],
+  "result": {
+    "count": 4,
+    "id": "slate_work:replicated_allay"
+  }
+}

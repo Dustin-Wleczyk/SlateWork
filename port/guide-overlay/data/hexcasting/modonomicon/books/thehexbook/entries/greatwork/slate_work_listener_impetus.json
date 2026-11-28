@@ -1,0 +1,64 @@
+{
+  "category": "hexcasting:greatwork",
+  "condition": {
+    "advancement": "hexcasting:enlightenment",
+    "flag": "",
+    "type": "hexcasting:guide_visibility"
+  },
+  "hide_while_locked": false,
+  "icon": {
+    "id": "slate_work:listening_impetus"
+  },
+  "id": "hexcasting:greatwork/slate_work_listener_impetus",
+  "name": "slate_work.entry.impeti",
+  "pages": [
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "page_0",
+      "text": "guide.slate_work.greatwork.listener_impetus.0.text",
+      "title": "",
+      "type": "modonomicon:text"
+    },
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "page_1",
+      "text": "guide.slate_work.greatwork.listener_impetus.1.text",
+      "title": "",
+      "type": "modonomicon:text"
+    },
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "slate_work:listener",
+      "recipe": "slate_work:brainsweep/listener_impetus_flay",
+      "text": "guide.slate_work.greatwork.listener_impetus.2.text",
+      "type": "hexcasting:brainsweep"
+    },
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "page_3",
+      "text": "guide.slate_work.greatwork.listener_impetus.3.text",
+      "title": "",
+      "type": "modonomicon:text"
+    }
+  ],
+  "sort_number": 10,
+  "type": "modonomicon:content",
+  "x": 0,
+  "y": 0
+}

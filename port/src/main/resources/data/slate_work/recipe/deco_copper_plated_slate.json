@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "S": "hexcasting:slate_block",
+    "C": "minecraft:copper_block"
+  },
+  "pattern": [
+    "CSC",
+    "SSS",
+    "CSC"
+  ],
+  "result": {
+    "count": 9,
+    "id": "slate_work:copper_plated_slate"
+  }
+}

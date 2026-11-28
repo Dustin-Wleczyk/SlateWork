@@ -1,0 +1,72 @@
+{
+  "category": "hexcasting:patterns",
+  "condition": {
+    "advancement": "hexcasting:enlightenment",
+    "flag": "",
+    "type": "hexcasting:guide_visibility"
+  },
+  "hide_while_locked": false,
+  "icon": {
+    "id": "hexcasting:impetus/look"
+  },
+  "id": "hexcasting:patterns/slate_work_slate_reflections",
+  "name": "slate_work.entry.slate_reflection",
+  "pages": [
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "slate_work:wave_position",
+      "input": "",
+      "op_id": "slate_work:wave_position",
+      "output": "guide.slate_work.patterns.slate_reflections.0.output",
+      "text": "guide.slate_work.patterns.slate_reflections.0.text",
+      "type": "hexcasting:pattern"
+    },
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "slate_work:wave_normal",
+      "input": "",
+      "op_id": "slate_work:wave_normal",
+      "output": "guide.slate_work.patterns.slate_reflections.1.output",
+      "text": "guide.slate_work.patterns.slate_reflections.1.text",
+      "type": "hexcasting:pattern"
+    },
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "slate_work:wave_speed",
+      "input": "",
+      "op_id": "slate_work:wave_speed",
+      "output": "guide.slate_work.patterns.slate_reflections.2.output",
+      "text": "guide.slate_work.patterns.slate_reflections.2.text",
+      "type": "hexcasting:pattern"
+    },
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "slate_work:media_reflection",
+      "input": "",
+      "op_id": "slate_work:media_reflection",
+      "output": "guide.slate_work.patterns.slate_reflections.3.output",
+      "text": "guide.slate_work.patterns.slate_reflections.3.text",
+      "type": "hexcasting:pattern"
+    }
+  ],
+  "sort_number": 11,
+  "type": "modonomicon:content",
+  "x": 0,
+  "y": 0
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": "hexcasting:slate",
+    "A": "hexcasting:amethyst_dust",
+    "T": "minecraft:tnt",
+    "N": "minecraft:netherite_scrap"
+  },
+  "pattern": [
+    " N ",
+    "ATA",
+    "SSS"
+  ],
+  "result": {
+    "id": "slate_work:block_break_loci"
+  }
+}

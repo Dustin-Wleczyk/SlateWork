@@ -1,0 +1,14 @@
+{
+  "type": "hexcasting:brainsweep",
+  "blockIn": {
+    "type": "hexcasting:block",
+    "block": "hexcasting:slate"
+  },
+  "cost": 1000000,
+  "entityIn": {
+    "type": "hexcasting:villager",
+    "minLevel": 2,
+    "profession": "minecraft:weaponsmith"
+  },
+  "result": "slate_work:macro_loci"
+}

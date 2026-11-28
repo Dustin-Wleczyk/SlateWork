@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "slate_work:whispering_stone",
+    "minecraft:disc_fragment_5",
+    "hexcasting:quenched_allay_shard"
+  ],
+  "result": {
+    "count": 1,
+    "id": "slate_work:whispering_hextended_stone"
+  }
+}

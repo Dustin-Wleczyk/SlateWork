@@ -1,0 +1,13 @@
+{
+  "type": "hexcasting:brainsweep",
+  "blockIn": {
+    "type": "hexcasting:block",
+    "block": "hexcasting:slate"
+  },
+  "cost": 100000,
+  "entityIn": {
+    "type": "hexcasting:entity_type",
+    "entityType": "minecraft:allay"
+  },
+  "result": "slate_work:hotbar_loci"
+}

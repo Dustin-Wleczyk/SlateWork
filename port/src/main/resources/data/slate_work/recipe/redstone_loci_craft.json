@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "minecraft:redstone",
+    "hexcasting:amethyst_dust",
+    "hexcasting:slate"
+  ],
+  "result": {
+    "id": "slate_work:redstone_loci"
+  }
+}

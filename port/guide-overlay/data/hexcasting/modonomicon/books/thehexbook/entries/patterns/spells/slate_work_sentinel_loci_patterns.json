@@ -1,0 +1,79 @@
+{
+  "category": "hexcasting:patterns/spells",
+  "condition": {
+    "advancement": "hexcasting:enlightenment",
+    "flag": "",
+    "type": "hexcasting:guide_visibility"
+  },
+  "hide_while_locked": false,
+  "icon": {
+    "id": "hexcasting:quenched_allay_shard"
+  },
+  "id": "hexcasting:patterns/spells/slate_work_sentinel_loci_patterns",
+  "name": "slate_work.entry.sentinel_loci_patterns",
+  "pages": [
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "page_0",
+      "text": "guide.slate_work.patterns.spells.sentinel_loci_patterns.0.text",
+      "title": "",
+      "type": "modonomicon:text"
+    },
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "page_1",
+      "text": "guide.slate_work.patterns.spells.sentinel_loci_patterns.1.text",
+      "title": "",
+      "type": "modonomicon:text"
+    },
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "slate_work:set_sents",
+      "input": "guide.slate_work.patterns.spells.sentinel_loci_patterns.2.input",
+      "op_id": "slate_work:set_sents",
+      "output": "",
+      "text": "guide.slate_work.patterns.spells.sentinel_loci_patterns.2.text",
+      "type": "hexcasting:pattern"
+    },
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "page_3",
+      "text": "guide.slate_work.patterns.spells.sentinel_loci_patterns.3.text",
+      "title": "",
+      "type": "modonomicon:text"
+    },
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "slate_work:get_sents",
+      "input": "",
+      "op_id": "slate_work:get_sents",
+      "output": "guide.slate_work.patterns.spells.sentinel_loci_patterns.4.output",
+      "text": "guide.slate_work.patterns.spells.sentinel_loci_patterns.4.text",
+      "type": "hexcasting:pattern"
+    }
+  ],
+  "sort_number": 11,
+  "type": "modonomicon:content",
+  "x": 0,
+  "y": 0
+}

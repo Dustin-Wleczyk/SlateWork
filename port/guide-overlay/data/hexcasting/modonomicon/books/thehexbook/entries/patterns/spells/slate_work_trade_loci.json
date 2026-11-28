@@ -1,0 +1,70 @@
+{
+  "category": "hexcasting:patterns/spells",
+  "condition": {
+    "advancement": "hexcasting:enlightenment",
+    "flag": "",
+    "type": "hexcasting:guide_visibility"
+  },
+  "hide_while_locked": false,
+  "icon": {
+    "id": "slate_work:trade_loci"
+  },
+  "id": "hexcasting:patterns/spells/slate_work_trade_loci",
+  "name": "slate_work.entry.patterns_trade_loci",
+  "pages": [
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "slate_work:get_trades",
+      "input": "guide.slate_work.patterns.spells.trade_loci.0.input",
+      "op_id": "slate_work:get_trades",
+      "output": "guide.slate_work.patterns.spells.trade_loci.0.output",
+      "text": "guide.slate_work.patterns.spells.trade_loci.0.text",
+      "type": "hexcasting:pattern"
+    },
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "page_1",
+      "text": "guide.slate_work.patterns.spells.trade_loci.1.text",
+      "title": "",
+      "type": "modonomicon:text"
+    },
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "slate_work:exchange_mind",
+      "input": "guide.slate_work.patterns.spells.trade_loci.2.input",
+      "op_id": "slate_work:exchange_mind",
+      "output": "",
+      "text": "guide.slate_work.patterns.spells.trade_loci.2.text",
+      "type": "hexcasting:pattern"
+    },
+    {
+      "condition": {
+        "advancement": "hexcasting:enlightenment",
+        "flag": "",
+        "type": "hexcasting:guide_visibility"
+      },
+      "id": "slate_work:induce_restock",
+      "input": "guide.slate_work.patterns.spells.trade_loci.3.input",
+      "op_id": "slate_work:induce_restock",
+      "output": "",
+      "text": "guide.slate_work.patterns.spells.trade_loci.3.text",
+      "type": "hexcasting:pattern"
+    }
+  ],
+  "sort_number": 11,
+  "type": "modonomicon:content",
+  "x": 0,
+  "y": 0
+}

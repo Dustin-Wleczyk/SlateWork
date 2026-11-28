@@ -1,0 +1,9 @@
+[
+  {
+    "coordinate": "org.hexcasting.addons.fixture:moreiotas:0.1.2+26.3.1.sha256-52003067f183ad87db2809d83c93c907884a0f52da301186330be7ccd622e7ef",
+    "path": "org/hexcasting/addons/fixture/moreiotas/0.1.2+26.3.1.sha256-52003067f183ad87db2809d83c93c907884a0f52da301186330be7ccd622e7ef/moreiotas-0.1.2+26.3.1.sha256-52003067f183ad87db2809d83c93c907884a0f52da301186330be7ccd622e7ef.jar",
+    "sha256": "52003067f183ad87db2809d83c93c907884a0f52da301186330be7ccd622e7ef",
+    "scope": "slate_work-runtime",
+    "runtimeName": "moreiotas-0.1.2+26.3.1.jar"
+  }
+]

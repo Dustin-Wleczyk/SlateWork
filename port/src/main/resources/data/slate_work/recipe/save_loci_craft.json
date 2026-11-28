@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "S": "hexcasting:slate",
+    "C": "hexcasting:akashic_ligature",
+    "I": "#hexcasting:impeti",
+    "P": "hexcasting:edified_planks"
+  },
+  "pattern": [
+    "SIS",
+    "PCP",
+    "SSS"
+  ],
+  "result": {
+    "id": "slate_work:save_loci"
+  }
+}

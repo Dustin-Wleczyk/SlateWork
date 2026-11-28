@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "hexcasting:quenched_allay_shard",
+    "hexcasting:slate"
+  ],
+  "result": {
+    "id": "slate_work:speed_loci"
+  }
+}

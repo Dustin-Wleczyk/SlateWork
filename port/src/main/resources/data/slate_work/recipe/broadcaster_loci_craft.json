@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "A": "hexcasting:quenched_allay_shard",
+    "D": "hexcasting:akashic_ligature",
+    "B": "hexcasting:slate_block"
+  },
+  "pattern": [
+    "ABA",
+    "BDB",
+    "ABA"
+  ],
+  "result": {
+    "id": "slate_work:broadcaster_loci"
+  }
+}

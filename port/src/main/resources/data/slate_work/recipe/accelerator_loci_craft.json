@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "I": "minecraft:copper_ingot",
+    "B": "minecraft:copper_block",
+    "S": "hexcasting:slate_block",
+    "J": "minecraft:slime_ball",
+    "A": "hexcasting:quenched_allay"
+  },
+  "pattern": [
+    "IBI",
+    "JAJ",
+    "SSS"
+  ],
+  "result": {
+    "id": "slate_work:accelerator_loci"
+  }
+}
