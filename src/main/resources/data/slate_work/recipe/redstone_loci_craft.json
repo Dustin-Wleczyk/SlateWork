@@ -2,15 +2,9 @@
   "type": "minecraft:crafting_shapeless",
   "category": "redstone",
   "ingredients": [
-    {
-      "item": "minecraft:redstone"
-    },
-    {
-      "item": "hexcasting:amethyst_dust"
-    },
-    {
-      "item": "hexcasting:slate"
-    }
+    "minecraft:redstone",
+    "hexcasting:amethyst_dust",
+    "hexcasting:slate"
   ],
   "result": {
     "id": "slate_work:redstone_loci"

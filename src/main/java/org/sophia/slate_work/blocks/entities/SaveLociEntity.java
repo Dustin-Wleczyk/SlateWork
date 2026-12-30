@@ -2,50 +2,33 @@ package org.sophia.slate_work.blocks.entities;
 
 import at.petrak.hexcasting.api.block.HexBlockEntity;
 import at.petrak.hexcasting.api.casting.eval.vm.CastingImage;
-import net.minecraft.block.BlockState;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.registry.RegistryWrapper;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockPos;
-import org.sophia.slate_work.registries.SlateWorksBlockRegistry;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import org.sophia.slate_work.SlateWork;
 
-public class SaveLociEntity extends HexBlockEntity {
-    private CastingImage save = new CastingImage();
+public final class SaveLociEntity extends HexBlockEntity {
+    private CastingImage saved = new CastingImage();
 
     public SaveLociEntity(BlockPos pos, BlockState state) {
-        super(SlateWorksBlockRegistry.SAVE_LOCI_ENTITY, pos, state);
+        super(SlateWork.MAINFRAME_ENTITY.get(), pos, state);
     }
 
-    public void setSave(CastingImage image) {
-        this.save = image; //(NbtCompound) CastingImage.getCODEC().encodeStart(NbtOps.INSTANCE, image).getOrThrow();
-        this.sync();
+    public CastingImage saved() { return saved; }
+
+    public CastingImage swap(CastingImage incoming) {
+        var previous = saved;
+        saved = incoming;
+        sync();
+        return previous;
     }
 
-    public CastingImage getSave(){
-        return this.save;
+    @Override protected void loadModData(ValueInput input) {
+        saved = input.read("save", CastingImage.getCODEC()).orElseGet(CastingImage::new);
     }
 
-    public CastingImage swapSave(CastingImage image){
-        CastingImage output = this.getSave();
-
-        this.setSave(image);
-        return output;
-    }
-
-    @Override
-    protected void saveModData(NbtCompound tag, RegistryWrapper.WrapperLookup registries) {
-        var image = CastingImage.getCODEC().encodeStart(NbtOps.INSTANCE, this.save);
-        if (image.isSuccess()) {
-            tag.put("save", image.getOrThrow());
-        }
-    }
-
-    @Override
-    protected void loadModData(NbtCompound tag, RegistryWrapper.WrapperLookup registries) {
-        var image = CastingImage.getCODEC().decode(NbtOps.INSTANCE, tag.getCompound("save"));
-        if (image.isSuccess()) {
-            this.save = image.getOrThrow().getFirst();
-        }
+    @Override protected void saveModData(ValueOutput output) {
+        output.store("save", CastingImage.getCODEC(), saved);
     }
 }

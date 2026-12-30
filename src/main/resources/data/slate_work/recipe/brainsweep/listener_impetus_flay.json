@@ -11,9 +11,8 @@
     "profession": "minecraft:librarian"
   },
   "result": {
-    "Name": "slate_work:listening_impetus",
-    "Properties": {
-      "energized": "false",
+    "id": "slate_work:listening_impetus",
+    "properties": {
       "facing": "up"
     }
   }

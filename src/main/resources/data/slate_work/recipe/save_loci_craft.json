@@ -2,18 +2,10 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "key": {
-    "S": {
-      "item": "hexcasting:slate"
-    },
-    "C": {
-      "item": "hexcasting:akashic_ligature"
-    },
-    "I": {
-      "tag": "hexcasting:impeti"
-    },
-    "P": {
-      "item": "hexcasting:edified_planks"
-    }
+    "S": "hexcasting:slate",
+    "C": "hexcasting:akashic_ligature",
+    "I": "#hexcasting:impeti",
+    "P": "hexcasting:edified_planks"
   },
   "pattern": [
     "SIS",

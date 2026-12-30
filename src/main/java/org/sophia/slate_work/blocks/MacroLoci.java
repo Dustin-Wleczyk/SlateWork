@@ -1,173 +1,104 @@
 package org.sophia.slate_work.blocks;
 
-import at.petrak.hexcasting.api.addldata.ADIotaHolder;
 import at.petrak.hexcasting.api.casting.eval.env.CircleCastEnv;
 import at.petrak.hexcasting.api.casting.eval.vm.CastingImage;
-import at.petrak.hexcasting.api.casting.iota.*;
-import at.petrak.hexcasting.common.blocks.circles.BlockSlate;
-import at.petrak.hexcasting.xplat.IXplatAbstractions;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockEntityProvider;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.state.StateManager;
-import net.minecraft.state.property.BooleanProperty;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.shape.VoxelShape;
-import net.minecraft.util.shape.VoxelShapes;
-import net.minecraft.world.BlockView;
-import net.minecraft.world.World;
-import org.jetbrains.annotations.Nullable;
+import at.petrak.hexcasting.api.casting.iota.Iota;
+import at.petrak.hexcasting.api.casting.iota.ListIota;
+import at.petrak.hexcasting.api.casting.mishaps.MishapBadBlock;
+import at.petrak.hexcasting.forge.cap.HexCapabilities;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Containers;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import org.sophia.slate_work.SlateWork;
 import org.sophia.slate_work.blocks.entities.MacroLociEntity;
-import org.sophia.slate_work.casting.mishap.MishapSpellCircleReadableFocus;
-import org.sophia.slate_work.registries.SlateWorksImageComponents;
 
 import java.util.HashMap;
+import java.util.Map;
 
-import static at.petrak.hexcasting.common.blocks.circles.BlockSlate.*;
-import static at.petrak.hexcasting.common.blocks.circles.BlockSlate.AABB_NORTH_WALL;
-import static at.petrak.hexcasting.common.blocks.circles.BlockSlate.AABB_SOUTH_WALL;
-import static at.petrak.hexcasting.common.blocks.circles.BlockSlate.AABB_WEST_WALL;
+public final class MacroLoci extends MountedLocus implements EntityBlock {
+    public static final BooleanProperty FOCUS = BooleanProperty.create("focus");
+    private static final Map<Direction, VoxelShape> SHAPES = Shapes.rotateAll(
+        Shapes.or(box(0, 0, 15, 16, 16, 16), box(2, 2, 12, 14, 14, 15)));
 
-@SuppressWarnings("deprecation")
-public class MacroLoci extends AbstractSlate implements BlockEntityProvider {
-
-    private static final VoxelShape DOWN_AB = VoxelShapes.union(AABB_FLOOR,
-            BlockSlate.createCuboidShape(2,1,2,14,4,14));
-    private static final VoxelShape UP_AB = VoxelShapes.union(AABB_CEILING,
-            BlockSlate.createCuboidShape(2,12,2,14,15,14));
-    private static final VoxelShape EAST_AB = VoxelShapes.union(AABB_EAST_WALL,
-            BlockSlate.createCuboidShape(1,2,2,4,14,14));
-    private static final VoxelShape WEST_AB = VoxelShapes.union(AABB_WEST_WALL,
-            BlockSlate.createCuboidShape(12,2,2,15,14,14));
-    private static final VoxelShape NORTH_AB = VoxelShapes.union(AABB_NORTH_WALL,
-            BlockSlate.createCuboidShape(2,2,12,14,14,15));
-    private static final VoxelShape SOUTH_AB = VoxelShapes.union(AABB_SOUTH_WALL,
-            BlockSlate.createCuboidShape(2,2,1,14,14,4));
-
-    public static final BooleanProperty FOCUS = BooleanProperty.of("focus");
-    public MacroLoci(Settings p_49795_) {
-        super(p_49795_);
-        this.setDefaultState(this.stateManager.getDefaultState().with(FOCUS,false).with(ENERGIZED, false).with(WATERLOGGED, false));
+    public MacroLoci(Properties properties) {
+        super(properties);
+        registerDefaultState(defaultBlockState().setValue(FOCUS, false));
     }
 
-    protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
-        super.appendProperties(builder);
+    @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        super.createBlockStateDefinition(builder);
         builder.add(FOCUS);
     }
 
-    @Override
-    public VoxelShape getOutlineShape(BlockState pState, BlockView pLevel, BlockPos pPos, ShapeContext pContext) {
-        return switch (pState.get(FACING)){
-            case NORTH -> NORTH_AB;
-            case SOUTH -> SOUTH_AB;
-            case WEST -> WEST_AB;
-            case EAST -> EAST_AB;
-            case UP -> DOWN_AB;
-            case DOWN -> UP_AB;
-        };
-    }
-
-    @Override
-    public ControlFlow acceptControlFlow(CastingImage castingImage, CircleCastEnv circleCastEnv, Direction direction, BlockPos blockPos, BlockState blockState, ServerWorld serverWorld) {
-        var exitDirsSet = this.possibleExitDirections(blockPos, blockState, serverWorld);
-        exitDirsSet.remove(direction.getOpposite());
-        var exitDirs = exitDirsSet.stream().map((dir) -> this.exitPositionFromDirection(blockPos, dir));
-
-        if (serverWorld.getBlockEntity(blockPos) instanceof MacroLociEntity loci) {
-            ADIotaHolder holder = IXplatAbstractions.INSTANCE.findDataHolder(loci.getStack(0));
-
-            if (holder == null) {
-                this.fakeThrowMishap(blockPos, blockState, castingImage, circleCastEnv,
-                        new MishapSpellCircleReadableFocus(blockPos));
-                return new ControlFlow.Stop();
-            }
-            if (holder.readIota() == null) {
-                this.fakeThrowMishap(blockPos, blockState, castingImage, circleCastEnv,
-                        new MishapSpellCircleReadableFocus(blockPos));
-                return new ControlFlow.Stop();
-            }
-
-            if (!(holder.readIota() instanceof ListIota || holder.readIota().executable())) {
-                this.fakeThrowMishap(blockPos, blockState, castingImage, circleCastEnv,
-                        new MishapSpellCircleReadableFocus(blockPos));
-                return new ControlFlow.Stop();
-            }
-
-            var map = castingImage.getComponent(SlateWorksImageComponents.MACRO_LOCI);
-            if (map == null) {
-                map = new SlateWorksImageComponents.MacroLociComponent(new HashMap<>());
-            }
-            map.map().put(loci.getPattern().getSignature().toAnglesString(), holder.readIota());
-            castingImage = castingImage.withComponent(SlateWorksImageComponents.MACRO_LOCI, map);
+    @Override public ControlFlow acceptControlFlow(CastingImage image, CircleCastEnv env, Direction incoming,
+                                                   BlockPos pos, BlockState state, ServerLevel level) {
+        if (!(level.getBlockEntity(pos) instanceof MacroLociEntity loci)) return new ControlFlow.Stop();
+        var program = loci.contents();
+        if (program == null || !(program instanceof ListIota || program.executable())) {
+            fakeThrowMishap(pos, state, image, env,
+                new MishapBadBlock(pos, Component.translatable("slate_work.mishap.macro_focus")));
+            return new ControlFlow.Stop();
         }
-        return new ControlFlow.Continue(
-                castingImage.copy(castingImage.getStack(), castingImage.getParenCount(), castingImage.getParenthesized(),
-                        castingImage.getEscapeNext(), castingImage.getSimulateNext(), castingImage.getOpsConsumed(), castingImage.getComponents()),
-                exitDirs.toList());
+        var existing = image.getComponent(SlateWork.MACROS.get());
+        Map<String, Iota> macros = existing == null ? new HashMap<>() : new HashMap<>(existing);
+        macros.put(loci.getPattern().getSignature().toAnglesString(), program);
+        return continueFrom(image.withComponent(SlateWork.MACROS.get(), Map.copyOf(macros)), incoming, pos, state, level);
     }
 
-    @Override
-    public void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
-        var entity = world.getBlockEntity(pos);
-        if (entity instanceof MacroLociEntity loci && newState.isAir()){
-            if (!loci.getStack(0).isEmpty()){
-                world.spawnEntity(new ItemEntity(world,
-                        pos.getX(), pos.getY(),  pos.getZ(), loci.getStack(0)));
+    @Override protected InteractionResult useItemOn(ItemStack held, BlockState state, Level level, BlockPos pos,
+                                                     Player player, InteractionHand hand, BlockHitResult hit) {
+        if (!(level.getBlockEntity(pos) instanceof MacroLociEntity loci)) return InteractionResult.PASS;
+        if (held.getCapability(HexCapabilities.Item.IOTA) != null) {
+            if (!level.isClientSide()) {
+                var installed = player.hasInfiniteMaterials() ? held.copyWithCount(1) : held.split(1);
+                var removed = loci.exchangeFocus(installed);
+                level.setBlock(pos, state.setValue(FOCUS, true), Block.UPDATE_CLIENTS);
+                if (!removed.isEmpty() && !player.addItem(removed)) Containers.dropItemStack(level, player.getX(), player.getY(), player.getZ(), removed);
             }
+            return InteractionResult.SUCCESS;
         }
-        super.onStateReplaced(state, world, pos, newState, moved);
+        if (!loci.getFocus().isEmpty()) return takeFocus(state, level, pos, player, loci);
+        return InteractionResult.PASS;
     }
 
-    // Code mostly gotten from the amazing Sam
-    // https://github.com/SamsTheNerd/ducky-periphs/blob/56252d6ab19f612a15ad9010a6e64661889ea4b0/common/src/main/java/com/samsthenerd/duckyperiphs/hexcasting/FocalPortBlockEntity.java#L312
-    @Override
-    public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, BlockHitResult hit) {
-        if (world.getBlockEntity(pos) instanceof MacroLociEntity loci){
-            Hand hand = player.getActiveHand();
-
-            if (loci.isEmpty()){ // If the Loci is empty...
-                ItemStack stack = player.getStackInHand(hand);
-                if (loci.isValid(0,stack)){ // And the item is valid...
-                    loci.setStack(0,stack.copy()); // Set the stack of the Loci
-                    world.setBlockState(pos,state.with(FOCUS,true));
-                    player.setStackInHand(hand,ItemStack.EMPTY); // and clear the player's hand
-                    loci.markDirty();
-                }
-            } else { // if the Loci has a focus in it already...
-                ItemStack installed = loci.removeStack(0).copy();
-                ItemStack held = player.getStackInHand(hand);
-
-                if (loci.isValid(0,held)){ // If the item is valid...
-                    loci.setStack(0,held); // Set the stack of the Loci
-                    world.setBlockState(pos,state.with(FOCUS,true));
-                    player.setStackInHand(hand,ItemStack.EMPTY); // and clear the player's hand
-                    loci.markDirty();
-                } else {
-                    world.setBlockState(pos,state.with(FOCUS,false));
-                }
-                if (!player.getInventory().insertStack(installed)){ // If we *can't* put the old stack back into the player's Inv
-                    player.dropItem(installed,false); // Then drop the item
-                }
-                return ActionResult.success(world.isClient);
-            }
+    @Override protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
+                                                         Player player, BlockHitResult hit) {
+        if (!(level.getBlockEntity(pos) instanceof MacroLociEntity loci) || loci.getFocus().isEmpty()) {
+            return InteractionResult.PASS;
         }
-        return ActionResult.SUCCESS;
+        return takeFocus(state, level, pos, player, loci);
     }
 
+    private static InteractionResult takeFocus(BlockState state, Level level, BlockPos pos, Player player, MacroLociEntity loci) {
+        if (!level.isClientSide()) {
+            var removed = loci.exchangeFocus(ItemStack.EMPTY);
+            level.setBlock(pos, state.setValue(FOCUS, false), Block.UPDATE_CLIENTS);
+            if (!player.addItem(removed)) Containers.dropItemStack(level, player.getX(), player.getY(), player.getZ(), removed);
+        }
+        return InteractionResult.SUCCESS;
+    }
 
-    @Override
-    public @Nullable BlockEntity createBlockEntity(BlockPos pos, BlockState state) {
-        return new MacroLociEntity(pos,state);
+    @Override public MacroLociEntity newBlockEntity(BlockPos pos, BlockState state) { return new MacroLociEntity(pos, state); }
+
+    @Override protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return SHAPES.get(state.getValue(BlockStateProperties.FACING));
     }
 }

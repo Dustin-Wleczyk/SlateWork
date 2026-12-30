@@ -9,7 +9,5 @@
     "type": "hexcasting:entity_type",
     "entityType": "minecraft:allay"
   },
-  "result": {
-    "Name": "slate_work:replicated_allay"
-  }
+  "result": "slate_work:replicated_allay"
 }

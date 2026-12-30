@@ -1,83 +1,73 @@
 package org.sophia.slate_work.mixins;
 
+import at.petrak.hexcasting.api.block.circle.BlockCircleComponent;
 import at.petrak.hexcasting.api.casting.circles.ICircleComponent;
 import at.petrak.hexcasting.api.casting.eval.env.CircleCastEnv;
 import at.petrak.hexcasting.api.casting.eval.vm.CastingImage;
 import at.petrak.hexcasting.common.blocks.akashic.BlockAkashicRecord;
-import com.mojang.datafixers.util.Pair;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.state.StateManager;
-import net.minecraft.state.property.BooleanProperty;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.world.World;
+import java.util.EnumSet;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
 import org.sophia.slate_work.blocks.AkashicRecordLoci;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import java.util.EnumSet;
-
 @Mixin(BlockAkashicRecord.class)
-public abstract class MixinAkashicLoci extends Block implements ICircleComponent {
-    @Unique
-    private static final BooleanProperty ENERGIZED = BooleanProperty.of("energized");
-    public MixinAkashicLoci(Settings settings) {
-        super(settings);
+abstract class MixinAkashicLoci extends Block implements ICircleComponent {
+    protected MixinAkashicLoci(Properties properties) {
+        super(properties);
     }
 
     @Inject(method = "<init>", at = @At("RETURN"))
-    public void slate_work$blockData(Settings p_49795_, CallbackInfo ci){
-        this.setDefaultState(this.stateManager.getDefaultState().with(ENERGIZED, false));
+    private void slateWork$defaultInactive(Properties properties, CallbackInfo ci) {
+        registerDefaultState(defaultBlockState().setValue(BlockCircleComponent.ENERGIZED, false));
     }
 
     @Override
-    public ControlFlow acceptControlFlow(CastingImage imageIn, CircleCastEnv env, Direction enterDir, BlockPos pos, BlockState bs, ServerWorld world) {
-        return AkashicRecordLoci.acceptControlFlow(imageIn, env, enterDir, pos, bs, world, (BlockAkashicRecord)(Object)this);
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        super.createBlockStateDefinition(builder);
+        builder.add(BlockCircleComponent.ENERGIZED);
     }
 
     @Override
-    public boolean canEnterFromDirection(Direction enterDir, BlockPos pos, BlockState bs, ServerWorld world) {
+    public ControlFlow acceptControlFlow(CastingImage image, CircleCastEnv env, Direction incoming,
+            BlockPos pos, BlockState state, ServerLevel world) {
+        return AkashicRecordLoci.accept(image, env, incoming, pos, state, world, (BlockAkashicRecord) (Object) this, this);
+    }
+
+    @Override
+    public boolean canEnterFromDirection(Direction incoming, BlockPos pos, BlockState state, ServerLevel world) {
         return true;
     }
 
     @Override
-    public EnumSet<Direction> possibleExitDirections(BlockPos pos, BlockState bs, World world) {
+    public EnumSet<Direction> possibleExitDirections(BlockPos pos, BlockState state, Level world) {
         return EnumSet.allOf(Direction.class);
     }
 
     @Override
-    public Pair<BlockPos, Direction> exitPositionFromDirection(BlockPos pos, Direction dir) {
-        return ICircleComponent.super.exitPositionFromDirection(pos, dir);
+    public boolean isEnergized(BlockPos pos, BlockState state, Level world) {
+        return state.getValue(BlockCircleComponent.ENERGIZED);
     }
 
     @Override
-    public BlockState startEnergized(BlockPos pos, BlockState bs, World world) {
-        var newState = bs.with(ENERGIZED, true);
-        world.setBlockState(pos, newState);
-
-        return newState;
+    public BlockState startEnergized(BlockPos pos, BlockState state, Level world) {
+        var next = state.setValue(BlockCircleComponent.ENERGIZED, true);
+        world.setBlockAndUpdate(pos, next);
+        return next;
     }
 
     @Override
-    protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
-        super.appendProperties(builder);
-        builder.add(ENERGIZED);
-    }
-
-    @Override
-    public boolean isEnergized(BlockPos pos, BlockState bs, World world) {
-        return bs.get(ENERGIZED);
-    }
-
-    @Override
-    public BlockState endEnergized(BlockPos pos, BlockState bs, World world) {
-        var newState = bs.with(ENERGIZED, false);
-        world.setBlockState(pos, newState);
-        return newState;
+    public BlockState endEnergized(BlockPos pos, BlockState state, Level world) {
+        var next = state.setValue(BlockCircleComponent.ENERGIZED, false);
+        world.setBlockAndUpdate(pos, next);
+        return next;
     }
 }

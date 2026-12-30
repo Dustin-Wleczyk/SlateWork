@@ -1,145 +1,92 @@
 package org.sophia.slate_work.blocks;
 
 import at.petrak.hexcasting.api.casting.eval.env.CircleCastEnv;
-import at.petrak.hexcasting.api.casting.eval.vm.*;
-import at.petrak.hexcasting.api.casting.iota.Iota;
-import at.petrak.hexcasting.api.casting.iota.PatternIota;
-import at.petrak.hexcasting.api.utils.TreeList;
-import net.minecraft.block.*;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.component.ComponentChanges;
-import net.minecraft.component.ComponentType;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.ItemEnchantmentsComponent;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.packet.s2c.play.ParticleS2CPacket;
-import net.minecraft.particle.ParticleTypes;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.shape.VoxelShape;
-import net.minecraft.util.shape.VoxelShapes;
-import net.minecraft.world.BlockView;
-import net.minecraft.world.World;
-import org.jetbrains.annotations.Nullable;
-import org.sophia.slate_work.blocks.entities.BlockBreakLociEntity;
-import org.sophia.slate_work.casting.mishap.MishapSpellCircleNotEnoughArgs;
-import org.sophia.slate_work.registries.SlateWorksBlockRegistry;
-import org.sophia.slate_work.registries.SlateWorksPatternRegistry;
+import at.petrak.hexcasting.api.casting.eval.vm.CastingImage;
+import at.petrak.hexcasting.api.casting.iota.ListIota;
+import at.petrak.hexcasting.api.casting.mishaps.MishapInvalidIota;
+import at.petrak.hexcasting.api.casting.mishaps.MishapNotEnoughArgs;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.phys.Vec3;
+import java.util.List;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import org.sophia.slate_work.casting.actions.ExtractorProgram;
 
-import java.util.ArrayList;
+import static net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING;
 
-public class BlockBreakLoci extends AbstractSlate implements BlockEntityProvider {
-    public static final int DISTANCE = 6;
-    private static final double THICKNESS = 4;
-    private static final VoxelShape DOWN_AB = VoxelShapes.union(
-            Block.createCuboidShape(0, 0, 0, 16, THICKNESS, 16),
-            Block.createCuboidShape(3,3,3,13,9,13));
-    private static final VoxelShape UP_AB = VoxelShapes.union(
-            Block.createCuboidShape(0, 16 - THICKNESS, 0, 16, 16, 16),
-            Block.createCuboidShape(3,7,3,13,13,13));
-    private static final VoxelShape EAST_AB = VoxelShapes.union(
-            Block.createCuboidShape(0, 0, 0, THICKNESS, 16, 16),
-            Block.createCuboidShape(7,3,3,9,13,13));
-    private static final VoxelShape WEST_AB = VoxelShapes.union(
-            Block.createCuboidShape(16 - THICKNESS, 0, 0, 16, 16, 16),
-            Block.createCuboidShape(7,3,3,13,13,13));
-    private static final VoxelShape NORTH_AB = VoxelShapes.union(
-            Block.createCuboidShape(0, 0, 16 - THICKNESS, 16, 16, 16),
-            Block.createCuboidShape(3,3,7,13,13,13));
-    private static final VoxelShape SOUTH_AB = VoxelShapes.union(
-            Block.createCuboidShape(0, 0, 0, 16, 16, THICKNESS),
-            Block.createCuboidShape(3,3,3,13,13,9));
+public final class BlockBreakLoci extends MountedLocus implements EntityBlock {
+    private static final VoxelShape FLOOR = Shapes.or(box(0, 0, 0, 16, 4, 16), box(3, 3, 3, 13, 9, 13));
+    private static final VoxelShape CEILING = Shapes.or(box(0, 12, 0, 16, 16, 16), box(3, 7, 3, 13, 13, 13));
+    private static final VoxelShape EAST = Shapes.or(box(0, 0, 0, 4, 16, 16), box(7, 3, 3, 9, 13, 13));
+    private static final VoxelShape WEST = Shapes.or(box(12, 0, 0, 16, 16, 16), box(7, 3, 3, 13, 13, 13));
+    private static final VoxelShape NORTH = Shapes.or(box(0, 0, 12, 16, 16, 16), box(3, 3, 7, 13, 13, 13));
+    private static final VoxelShape SOUTH = Shapes.or(box(0, 0, 0, 16, 16, 4), box(3, 3, 3, 13, 13, 9));
 
-
-    public BlockBreakLoci(Settings p_49795_) {
-        super(p_49795_);
+    public BlockBreakLoci(Properties properties) {
+        super(properties);
     }
 
     @Override
-    public VoxelShape getOutlineShape(BlockState pState, BlockView pLevel, BlockPos pPos, ShapeContext pContext) {
-        return switch (pState.get(FACING)){
-            case NORTH -> NORTH_AB;
-            case SOUTH -> SOUTH_AB;
-            case WEST -> WEST_AB;
-            case EAST -> EAST_AB;
-            case UP -> DOWN_AB;
-            case DOWN -> UP_AB;
-        };
-    }
-
-    @Override
-    public ControlFlow acceptControlFlow(CastingImage imageIn, CircleCastEnv env, Direction enterDir, BlockPos pos, BlockState bs, ServerWorld world) {
-        // Get the stack/exit dirs
-        TreeList<Iota> stack = imageIn.getStack();
-        var exitDirsSet = this.possibleExitDirections(pos, bs, world);
-        exitDirsSet.remove(enterDir.getOpposite());
-        var exits = exitDirsSet.stream().map((dir) -> this.exitPositionFromDirection(pos, dir)).toList();
-
-        var hex = stack.last();
-        if (stack.isEmpty()) {
-            this.fakeThrowMishap(
-                    pos, bs, imageIn, env,
-                    new MishapSpellCircleNotEnoughArgs(1,0, pos)
-            );
-            return new ControlFlow.Stop();
-        }
-
-        var vm = new CastingVM(imageIn, env);
-        var result = vm.queueExecuteAndWrapIota(new PatternIota(SlateWorksPatternRegistry.I_AM_SO_SORRY_FOR_MY_CRIMES_COMMA_HEXXY_FORGIVE_ME), world);
-
-        if (result.getResolutionType().getSuccess()) {
-            // We play the sound at the locus to not explode player's ears
-            world.playSound(null, pos, SoundEvents.ENTITY_GENERIC_EXPLODE.value(), SoundCategory.BLOCKS, 0.25f, 0.6f);
-            world.getPlayers().forEach(a -> a.networkHandler.sendPacket(new ParticleS2CPacket(
-                    ParticleTypes.EXPLOSION, false, pos.toCenterPos().getX(), pos.toCenterPos().getY(),pos.toCenterPos().getZ(),
-                    0, 0, 0, 0, 1
-            )));
-
-            var image = vm.getImage();
-            var newestStack = image.getStack();
-            newestStack = newestStack.appended(hex);
-
-            return new ControlFlow.Continue(image.copy(newestStack, image.getParenCount(),
-                    image.getParenthesized(),image.getEscapeNext(), image.getSimulateNext(), image.getOpsConsumed(),
-                    image.getComponents()), exits);
-        } else {
-            return new ControlFlow.Stop();
-        }
-    }
-
-    @Override
-    public @Nullable BlockEntity createBlockEntity(BlockPos pos, BlockState state) {
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new BlockBreakLociEntity(pos, state);
     }
 
     @Override
-    public void onPlaced(World world, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack itemStack) {
-        if (world.getBlockEntity(pos) instanceof BlockBreakLociEntity loci && !world.isClient){
-            loci.setEnchantments(itemStack.getEnchantments());
+    public ControlFlow acceptControlFlow(CastingImage image, CircleCastEnv env, Direction incoming,
+            BlockPos pos, BlockState state, ServerLevel world) {
+        var stack = image.getStack();
+        if (stack.isEmpty()) {
+            fakeThrowMishap(pos, state, image, env, new MishapNotEnoughArgs(1, 0));
+            return new ControlFlow.Stop();
         }
+        if (!(stack.getLast() instanceof ListIota filter)) {
+            fakeThrowMishap(pos, state, image, env, MishapInvalidIota.ofType(stack.getLast(), 0, "list"));
+            return new ControlFlow.Stop();
+        }
+        if (!(world.getBlockEntity(pos) instanceof BlockBreakLociEntity extractor)) return new ControlFlow.Stop();
+
+        var result = ExtractorProgram.INSTANCE.run(this, env, image, filter, extractor, state);
+        if (result == null) return new ControlFlow.Stop();
+        var center = Vec3.atCenterOf(pos);
+        world.playSound(null, pos, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 0.25f, 0.6f);
+        world.sendParticles(ParticleTypes.EXPLOSION, center.x, center.y, center.z, 1, 0, 0, 0, 0);
+        return continueFrom(result, incoming, pos, state, world);
     }
 
     @Override
-    public void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
-        BlockEntity blockEntity = world.getBlockEntity(pos);
-        if (blockEntity instanceof BlockBreakLociEntity loci && !newState.isOf(state.getBlock())) {
-            if (!world.isClient) {
-                ItemStack itemStack = new ItemStack(SlateWorksBlockRegistry.BLOCK_BREAKING_LOCI_ITEM);
-
-                itemStack.applyChanges(ComponentChanges.builder().add(DataComponentTypes.ENCHANTMENTS, loci.getEnchantments()).build());
-
-                ItemEntity itemEntity = new ItemEntity(world, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, itemStack);
-                itemEntity.setToDefaultPickupDelay();
-                world.spawnEntity(itemEntity);
-                world.setBlockState(pos, Blocks.AIR.getDefaultState());
+    protected List<ItemStack> getDrops(BlockState state, LootParams.Builder context) {
+        var drops = super.getDrops(state, context);
+        if (context.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof BlockBreakLociEntity extractor) {
+            for (var drop : drops) {
+                if (drop.is(asItem())) drop.set(DataComponents.ENCHANTMENTS, extractor.enchantments());
             }
         }
-        super.onStateReplaced(state, world, pos, newState, moved);
+        return drops;
+    }
+
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
+        return switch (state.getValue(FACING)) {
+            case UP -> FLOOR;
+            case DOWN -> CEILING;
+            case EAST -> EAST;
+            case WEST -> WEST;
+            case NORTH -> NORTH;
+            case SOUTH -> SOUTH;
+        };
     }
 }

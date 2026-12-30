@@ -2,21 +2,11 @@
   "type": "minecraft:crafting_shaped",
   "category": "redstone",
   "key": {
-    "I": {
-      "item": "minecraft:copper_ingot"
-    },
-    "B": {
-      "item": "minecraft:copper_block"
-    },
-    "S": {
-      "item": "hexcasting:slate_block"
-    },
-    "J": {
-      "item": "minecraft:slime_ball"
-    },
-    "A": {
-      "item": "hexcasting:quenched_allay"
-    }
+    "I": "minecraft:copper_ingot",
+    "B": "minecraft:copper_block",
+    "S": "hexcasting:slate_block",
+    "J": "minecraft:slime_ball",
+    "A": "hexcasting:quenched_allay"
   },
   "pattern": [
     "IBI",

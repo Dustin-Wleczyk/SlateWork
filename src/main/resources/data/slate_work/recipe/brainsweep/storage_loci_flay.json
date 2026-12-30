@@ -11,8 +11,8 @@
     "profession": "minecraft:fisherman"
   },
   "result": {
-    "Name": "slate_work:storage_loci",
-    "Properties": {
+    "id": "slate_work:storage_loci",
+    "properties": {
       "energized": "false",
       "facing": "up"
     }

@@ -10,11 +10,5 @@
     "minLevel": 2,
     "profession": "minecraft:weaponsmith"
   },
-  "result": {
-    "Name": "slate_work:macro_loci",
-    "Properties": {
-      "energized": "false",
-      "facing": "up"
-    }
-  }
+  "result": "slate_work:macro_loci"
 }

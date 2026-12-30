@@ -1,110 +1,93 @@
 package org.sophia.slate_work.blocks;
 
+import at.petrak.hexcasting.api.casting.eval.CastingEnvironmentComponent;
 import at.petrak.hexcasting.api.casting.eval.env.CircleCastEnv;
 import at.petrak.hexcasting.api.casting.eval.vm.CastingImage;
+import at.petrak.hexcasting.api.casting.mishaps.MishapNotEnoughMedia;
 import at.petrak.hexcasting.api.misc.MediaConstants;
-import net.minecraft.block.BlockEntityProvider;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.item.Equipment;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtHelper;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.shape.VoxelShape;
-import net.minecraft.util.shape.VoxelShapes;
-import net.minecraft.world.BlockView;
-import org.jetbrains.annotations.Nullable;
+import at.petrak.hexcasting.common.blocks.circles.BlockSlate;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import org.sophia.slate_work.SlateWork;
 import org.sophia.slate_work.blocks.entities.SentinelLociEntity;
-import org.sophia.slate_work.casting.mishap.MishapSpellCircleMedia;
-import org.sophia.slate_work.registries.SlateWorksImageComponents;
 
 import java.util.ArrayList;
 import java.util.List;
 
-import static at.petrak.hexcasting.common.blocks.circles.BlockSlate.*;
+import static net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING;
 
-public class SentinelLoci extends AbstractSlate implements BlockEntityProvider, Equipment {
-    public SentinelLoci(Settings settings) {
-        super(settings);
-    }
+public final class SentinelLoci extends MountedLocus implements EntityBlock {
+    private static final long WAKE_COST = MediaConstants.DUST_UNIT / 100;
+    private static final VoxelShape UP = Shapes.or(BlockSlate.AABB_FLOOR, box(6, 1, 6, 10, 7, 10), box(1, 7, 1, 15, 9, 15));
+    private static final VoxelShape DOWN = Shapes.or(BlockSlate.AABB_CEILING, box(6, 9, 6, 10, 15, 10), box(1, 7, 1, 15, 9, 15));
+    private static final VoxelShape EAST = Shapes.or(BlockSlate.AABB_EAST_WALL, box(1, 6, 6, 7, 10, 9), box(7, 1, 1, 9, 15, 15));
+    private static final VoxelShape WEST = Shapes.or(BlockSlate.AABB_WEST_WALL, box(9, 6, 6, 15, 10, 9), box(7, 1, 1, 9, 15, 15));
+    private static final VoxelShape SOUTH = Shapes.or(BlockSlate.AABB_SOUTH_WALL, box(6, 6, 1, 9, 10, 7), box(1, 1, 7, 15, 15, 9));
+    private static final VoxelShape NORTH = Shapes.or(BlockSlate.AABB_NORTH_WALL, box(6, 6, 9, 9, 10, 15), box(1, 1, 7, 15, 15, 9));
+
+    public SentinelLoci(Properties properties) { super(properties); }
+    @Override public SentinelLociEntity newBlockEntity(BlockPos pos, BlockState state) { return new SentinelLociEntity(pos, state); }
 
     @Override
-    public @Nullable BlockEntity createBlockEntity(BlockPos pos, BlockState state) {
-        return new SentinelLociEntity(pos, state);
-    }
-
-    @Override
-    public ControlFlow acceptControlFlow(CastingImage castingImage, CircleCastEnv circleCastEnv, Direction direction, BlockPos blockPos, BlockState blockState, ServerWorld serverWorld) {
-        var exitDirsSet = this.possibleExitDirections(blockPos, blockState, serverWorld);
-        exitDirsSet.remove(direction.getOpposite());
-        var exitDirs = exitDirsSet.stream().map((dir) -> this.exitPositionFromDirection(blockPos, dir));
-
-        var extracted = circleCastEnv.extractMedia(MediaConstants.DUST_UNIT / 100, false);
-        if (0L != extracted) {
-            this.fakeThrowMishap(
-                    blockPos, blockState, castingImage, circleCastEnv,
-                    new MishapSpellCircleMedia(MediaConstants.DUST_UNIT / 100, blockPos)
-            );
+    public ControlFlow acceptControlFlow(CastingImage image, CircleCastEnv env, Direction incoming, BlockPos pos,
+                                         BlockState state, ServerLevel world) {
+        if (!(world.getBlockEntity(pos) instanceof SentinelLociEntity)) return new ControlFlow.Stop();
+        var type = SlateWork.SENTINEL_LOCI.get();
+        var previous = image.getComponent(type);
+        if (previous != null && previous.contains(pos)) return continueFrom(image, incoming, pos, state, world);
+        if (env.extractMedia(WAKE_COST, true) > 0 || env.extractMedia(WAKE_COST, false) > 0) {
+            fakeThrowMishap(pos, state, image, env, new MishapNotEnoughMedia(WAKE_COST));
             return new ControlFlow.Stop();
         }
-
-        var entity = serverWorld.getBlockEntity(blockPos);
-        if (entity instanceof SentinelLociEntity sent){
-            List<BlockPos> sents = castingImage.getComponent(SlateWorksImageComponents.SENTINEL_LOCI);
-            if (sents == null) {
-                sents = new ArrayList<>();
-                castingImage = castingImage.withComponent(SlateWorksImageComponents.SENTINEL_LOCI, sents);
-            }
-            sents.add(sent.getPos());
-            //castingImage = castingImage.withComponent(SlateWorksImageComponents.SENTINEL_LOCI, sents);
-
-            return new ControlFlow.Continue(
-                    castingImage.copy(castingImage.getStack(),castingImage.getParenCount(),castingImage.getParenthesized(),
-                            castingImage.getEscapeNext(), castingImage.getSimulateNext(), castingImage.getOpsConsumed(), castingImage.getComponents()), exitDirs.toList()
-            );
-        }
-
-        return new ControlFlow.Stop();
+        var positions = new ArrayList<>(previous == null ? List.<BlockPos>of() : previous);
+        positions.add(pos.immutable());
+        return continueFrom(image.withComponent(type, List.copyOf(positions)), incoming, pos, state, world);
     }
 
-    private static final VoxelShape UP_AB = VoxelShapes.union(AABB_FLOOR,
-            createCuboidShape(6,1,6,10,7,10),
-            createCuboidShape(1,7,1,15,9,15));
-    private static final VoxelShape DOWN_AB = VoxelShapes.union(AABB_CEILING,
-            createCuboidShape(6,16-7,6,10,16-1,10),
-            createCuboidShape(1,16-9,1,15,16-7,15));
-    private static final VoxelShape EAST_AB = VoxelShapes.union(AABB_EAST_WALL,
-            createCuboidShape(1,6,6,7,10,9),
-            createCuboidShape(7,1,1,9,15,15));
-    private static final VoxelShape WEST_AB = VoxelShapes.union(AABB_WEST_WALL,
-            createCuboidShape(16-7,6,6,16-1,10,9),
-            createCuboidShape(16-9,1,1,16-7,15,15));
-    private static final VoxelShape SOUTH_AB = VoxelShapes.union(AABB_SOUTH_WALL,
-            createCuboidShape(6,6,1,9,10,7),
-            createCuboidShape(1,1,7,15,15,9));
-    private static final VoxelShape NORTH_AB = VoxelShapes.union(AABB_NORTH_WALL,
-            createCuboidShape(6,6,16-7,9,10,16-1),
-            createCuboidShape(1,1,16-9,15,15,16-7));
+    public static List<SentinelLociEntity> active(CircleCastEnv circle, CastingImage image) {
+        var positions = image.getComponent(SlateWork.SENTINEL_LOCI.get());
+        if (positions == null) return List.of();
+        var active = new ArrayList<SentinelLociEntity>(positions.size());
+        var chunks = circle.getWorld().getChunkSource();
+        for (var pos : positions) {
+            var chunk = chunks.getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+            if (chunk != null && chunk.getBlockEntities().get(pos) instanceof SentinelLociEntity cache && !cache.isRemoved()) {
+                active.add(cache);
+            }
+        }
+        return active;
+    }
 
-    @Override
-    public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return switch (state.get(FACING)) {
-            case DOWN -> DOWN_AB;
-            case UP -> UP_AB;
-            case NORTH -> NORTH_AB;
-            case SOUTH -> SOUTH_AB;
-            case WEST -> WEST_AB;
-            case EAST -> EAST_AB;
+    @Override protected VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
+        return switch (state.getValue(FACING)) {
+            case UP -> UP;
+            case DOWN -> DOWN;
+            case EAST -> EAST;
+            case WEST -> WEST;
+            case SOUTH -> SOUTH;
+            case NORTH -> NORTH;
         };
     }
 
-    @Override
-    public EquipmentSlot getSlotType() {
-        return EquipmentSlot.HEAD;
+    public record Range(CircleCastEnv circle) implements CastingEnvironmentComponent.IsVecInRange {
+        private static final Key<Range> KEY = new Key<>() {};
+        @Override public Key<Range> getKey() { return KEY; }
+
+        @Override
+        public boolean onIsVecInRange(Vec3 vec, boolean current) {
+            if (current) return true;
+            for (var cache : active(circle, circle.circleState().currentImage)) {
+                if (vec.distanceToSqr(cache.getSentPos()) <= 16.0 + 1e-11) return true;
+            }
+            return false;
+        }
     }
 }

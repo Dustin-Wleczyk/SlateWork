@@ -1,177 +1,174 @@
 package org.sophia.slate_work.blocks.entities;
 
-import at.petrak.hexcasting.api.utils.NBTHelper;
-import com.google.common.collect.Sets;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.codecs.ListCodec;
-import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.passive.VillagerEntity;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.network.listener.ClientPlayPacketListener;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
-import net.minecraft.registry.RegistryWrapper;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.random.Random;
-import net.minecraft.village.*;
-import net.minecraft.world.World;
-import org.jetbrains.annotations.Nullable;
+import at.petrak.hexcasting.api.block.HexBlockEntity;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.villager.VillagerData;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.trading.ItemCost;
+import net.minecraft.world.item.trading.MerchantOffer;
+import net.minecraft.world.item.trading.MerchantOffers;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import org.sophia.slate_work.SlateWork;
 
-import java.util.Set;
+import java.util.List;
+import java.util.function.Predicate;
 
-import static org.sophia.slate_work.registries.SlateWorksBlockRegistry.TRADE_LOCI_ENTITY;
+public final class TradeLociEntity extends HexBlockEntity {
+    private static final long RESTOCK_INTERVAL = 13_000;
+    private static final VillagerData EMPTY_JOB = new VillagerData(
+        BuiltInRegistries.VILLAGER_TYPE.getOrThrow(VillagerData.DEFAULT_TYPE),
+        BuiltInRegistries.VILLAGER_PROFESSION.getOrThrow(VillagerProfession.NITWIT), 1);
 
-public class TradeLociEntity extends BlockEntity {
-    public TradeOfferList offerList;
-    public VillagerData villagerData;
-    public int xp;
-    public long lastRestockTime;
-    private final Random random;
+    private VillagerData villagerData = EMPTY_JOB;
+    private MerchantOffers offers = new MerchantOffers();
+    private int xp;
+    private long lastRestockTime = -1;
+    private long lastRestockClock = Long.MIN_VALUE;
 
     public TradeLociEntity(BlockPos pos, BlockState state) {
-        super(TRADE_LOCI_ENTITY, pos, state);
-        offerList = new TradeOfferList();
-        villagerData = new VillagerData(VillagerType.PLAINS, VillagerProfession.NITWIT, 1);
-        this.xp = 0;
-        this.lastRestockTime = 0;
-        this.random = Random.create();
+        super(SlateWork.TRADE_ENTITY.get(), pos, state);
     }
 
-    @Override
-    public void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.readNbt(nbt, registries);
-        var villagerData = VillagerData.CODEC.decode(NbtOps.INSTANCE, nbt.get("data"));
-        if (villagerData.isSuccess()) {
-            this.villagerData = villagerData.getOrThrow().getFirst();
-        } else {
-            this.villagerData = new VillagerData(VillagerType.PLAINS, VillagerProfession.NITWIT, 1);
+    public List<MerchantOffer> getOffers() {
+        return List.copyOf(offers);
+    }
+
+    public VillagerData getVillagerData() {
+        return villagerData;
+    }
+
+    public int getExperience() {
+        return xp;
+    }
+
+    public void exchangeMind(ServerLevel world, Villager villager) {
+        if (!villager.isAlive() || villager.isTrading() || villager.level() != world || level != world) return;
+        var incoming = villager.getOffers().copy();
+        var incomingData = villager.getVillagerData();
+        int incomingXp = villager.getVillagerXp();
+
+        villager.setVillagerData(villagerData);
+        villager.setOffers(offers);
+        villager.setVillagerXp(xp);
+
+        offers = incoming;
+        villagerData = incomingData;
+        xp = incomingXp;
+        lastRestockTime = world.getGameTime();
+        lastRestockClock = world.getOverworldClockTime();
+        sync();
+    }
+
+    public boolean trade(ServerLevel world, int index, List<ResourceHandler<ItemResource>> vessels) {
+        var offer = offers.get(index);
+        if (offer.isOutOfStock() || offer.getResult().isEmpty()) return false;
+        var result = offer.assemble();
+        int nextXp = (int) Math.clamp((long) xp + offer.getXp(), 0, Integer.MAX_VALUE);
+        try (var transaction = Transaction.openRoot()) {
+            if (!pay(vessels, offer, transaction)
+                || !VesselTransfers.insert(vessels, ItemResource.of(result), result.getCount(), transaction)) return false;
+            transaction.commit();
         }
-
-        var offerList = TradeOffer.CODEC.listOf().decode(registries.getOps(NbtOps.INSTANCE), nbt.getList("offers", NbtElement.COMPOUND_TYPE));
-        if (offerList.isSuccess()) {
-            this.offerList = new TradeOfferList();
-            this.offerList.addAll(offerList.getOrThrow().getFirst());
-        } else {
-            this.offerList = new TradeOfferList();
-        }
-
-        this.xp = nbt.getInt("xp");
-        this.lastRestockTime = nbt.getLong("LastRestockTime");
+        offer.increaseUses();
+        xp = nextXp;
+        levelUp(world);
+        sync();
+        return true;
     }
 
-    @Override
-    protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.writeNbt(nbt, registries);
-        var data = VillagerData.CODEC.encodeStart(NbtOps.INSTANCE, villagerData);
-        if (data.isSuccess()) {
-            nbt.put("data", data.getOrThrow());
-        }
+    private static boolean pay(List<ResourceHandler<ItemResource>> vessels, MerchantOffer offer, TransactionContext transaction) {
+        Predicate<ItemResource> first = matches(offer.getItemCostA());
+        int firstCount = offer.getCostA().getCount();
+        var second = offer.getItemCostB();
+        if (second.isEmpty()) return VesselTransfers.extract(vessels, first, firstCount, transaction) == 0;
 
-        var offers = TradeOffer.CODEC.listOf().encodeStart(registries.getOps(NbtOps.INSTANCE), this.offerList);
-        if (offers.isSuccess()) {
-            nbt.put("offers", offers.getOrThrow());
-        }
-        nbt.putInt("xp", this.xp);
-        nbt.putLong("LastRestockTime", this.lastRestockTime);
+        Predicate<ItemResource> secondMatch = matches(second.get());
+        // Spend resources exclusive to a price before drawing from the shared pool.
+        long firstRemaining = VesselTransfers.extract(vessels, first.and(secondMatch.negate()), firstCount, transaction);
+        long secondRemaining = VesselTransfers.extract(vessels, secondMatch.and(first.negate()), second.get().count(), transaction);
+        return VesselTransfers.extract(vessels, first.and(secondMatch), firstRemaining + secondRemaining, transaction) == 0;
     }
 
-    @Override
-    public NbtCompound toInitialChunkDataNbt(RegistryWrapper.WrapperLookup registries) {
-        var z = new NbtCompound();
-        this.writeNbt(z, registries);
-        return z;
+    private static Predicate<ItemResource> matches(ItemCost cost) {
+        return item -> cost.test(item.toStack(1));
     }
 
-    @Override
-    public @Nullable Packet<ClientPlayPacketListener> toUpdatePacket() {
-        return BlockEntityUpdateS2CPacket.create(this);
-    }
-
-    @Override
-    public void markDirty() {
-        super.markDirty();
-        this.getWorld().updateListeners(this.getPos(), this.getCachedState(), this.getCachedState(), Block.NOTIFY_ALL);
-    }
-
-    public void slurpVillager(VillagerEntity entity){
-        TradeOfferList tempOfferList = (TradeOfferList) entity.getOffers().clone();
-        VillagerData tempVillagerData = entity.getVillagerData();
-        int tempXp = entity.getExperience();
-
-        entity.setVillagerData(this.villagerData);
-        entity.setOffers((TradeOfferList) this.offerList.clone());
-        entity.setExperience(this.xp);
-
-        this.offerList = tempOfferList;
-        this.villagerData = tempVillagerData;
-        this.xp = tempXp;
-        this.markDirty();
-    }
-
-    public void levelUpCheck(){
-        int level = this.villagerData.getLevel();
-        if (VillagerData.canLevelUp(level) && this.xp >= VillagerData.getUpperLevelExperience(level)) {
-            this.villagerData = new VillagerData(this.villagerData.getType(), this.villagerData.getProfession(), this.villagerData.getLevel() + 1);
-            VillagerData villagerData = this.villagerData;
-            Int2ObjectMap<TradeOffers.Factory[]> int2ObjectMap = TradeOffers.PROFESSION_TO_LEVELED_TRADE.get(villagerData.getProfession());
-            if (int2ObjectMap != null && !int2ObjectMap.isEmpty()) {
-                TradeOffers.Factory[] factorys = int2ObjectMap.get(villagerData.getLevel());
-                if (factorys != null) {
-                    TradeOfferList tradeOfferList = this.offerList;
-                    this.fillRecipesFromPool(tradeOfferList, factorys, 2);
-                }
-            }
-            this.markDirty();
+    private void levelUp(ServerLevel world) {
+        int level = villagerData.level();
+        if (!VillagerData.canLevelUp(level) || xp < VillagerData.getMaxXpPerLevel(level)) return;
+        villagerData = villagerData.withLevel(level + 1);
+        // An unspawned villager lets vanilla select and assemble the level's datapack offers.
+        var template = EntityTypes.VILLAGER.create(world, EntitySpawnReason.LOAD);
+        if (template != null) {
+            template.setPos(Vec3.atCenterOf(getBlockPos()));
+            template.setVillagerData(villagerData);
+            template.setVillagerXp(xp);
+            offers.addAll(template.getOffers());
         }
     }
 
-    protected void fillRecipesFromPool(TradeOfferList recipeList, TradeOffers.Factory[] pool, int count) {
-        Set<Integer> set = Sets.newHashSet();
-        if (pool.length > count) {
-            while(set.size() < count) {
-                set.add(this.random.nextInt(pool.length));
-            }
-        } else {
-            for(int i = 0; i < pool.length; ++i) {
-                set.add(i);
-            }
+    public void restock(ServerLevel world) {
+        for (var offer : offers) {
+            offer.updateDemand();
+            offer.resetUses();
         }
-        if (this.getWorld() == null){
-            return;
-        }
-
-        for(Integer integer : set) {
-            TradeOffers.Factory factory = pool[integer];
-            // How... bad could this be
-            VillagerEntity entity = new VillagerEntity(EntityType.VILLAGER, this.getWorld());
-            TradeOffer tradeOffer = factory.create(entity, this.random);
-            entity.remove(Entity.RemovalReason.DISCARDED);
-            if (tradeOffer != null) {
-                recipeList.add(tradeOffer);
-            }
-        }
-
+        lastRestockTime = world.getGameTime();
+        lastRestockClock = world.getOverworldClockTime();
+        sync();
     }
 
-    public static void tick(World world, BlockPos pos, BlockState state, BlockEntity blockEntity) {
-        if (blockEntity instanceof TradeLociEntity entity && world instanceof ServerWorld) {
-            if ( world.getTimeOfDay() % 13000 == 0 ||
-                    (entity.lastRestockTime + 13000) <= world.getTime()) {
-                entity.offerList.forEach(a -> {
-                    a.updateDemandBonus();
-                    a.resetUses();
-                    entity.lastRestockTime = entity.world.getTime();
-                    entity.markDirty();
-                });
-            }
+    public static void tick(ServerLevel world, TradeLociEntity entity) {
+        if (entity.offers.isEmpty()) return;
+        long now = world.getGameTime();
+        long last = entity.lastRestockTime;
+        long clock = world.getOverworldClockTime();
+        boolean restockBoundary = clock % RESTOCK_INTERVAL == 0 && clock != entity.lastRestockClock;
+        if (now != last && (restockBoundary || now - last >= RESTOCK_INTERVAL)) {
+            entity.restock(world);
+        }
+    }
+
+    @Override protected void loadModData(ValueInput input) {
+        villagerData = input.read("data", VillagerData.CODEC).orElse(EMPTY_JOB);
+        offers = new MerchantOffers();
+        input.read("offers", MerchantOffer.CODEC.listOf()).ifPresent(offers::addAll);
+        xp = input.getIntOr("xp", 0);
+        lastRestockTime = input.getLongOr("LastRestockTime", -1);
+        lastRestockClock = input.getLongOr("LastRestockClock", Long.MIN_VALUE);
+    }
+
+    @Override protected void saveModData(ValueOutput output) {
+        output.store("data", VillagerData.CODEC, villagerData);
+        output.store("offers", MerchantOffer.CODEC.listOf(), offers);
+        output.putInt("xp", xp);
+        output.putLong("LastRestockTime", lastRestockTime);
+        output.putLong("LastRestockClock", lastRestockClock);
+    }
+
+    @Override public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (level instanceof ServerLevel world) {
+            var stack = new ItemStack(SlateWork.TRADE.get());
+            var data = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, world.registryAccess());
+            saveCustomOnly(data);
+            BlockItem.setBlockEntityData(stack, getType(), data);
+            Block.popResource(world, pos, stack);
         }
     }
 }

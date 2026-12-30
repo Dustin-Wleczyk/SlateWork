@@ -3,31 +3,27 @@ package org.sophia.slate_work.item;
 import at.petrak.hexcasting.api.addldata.ADPigment;
 import at.petrak.hexcasting.api.item.PigmentItem;
 import at.petrak.hexcasting.api.pigment.ColorProvider;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.Vec3d;
-
 import java.util.UUID;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 
-public class AllayPigment extends Item implements PigmentItem {
-    public AllayPigment(Settings settings) {
-        super(settings);
+public final class AllayPigment extends Item implements PigmentItem {
+    private static final int[] PALETTE = {0x6fe4d3, 0x2db6d0, 0xcfa0f3, 0xfecbe6};
+    private static final Vec3 GRADIENT = new Vec3(0.1, 0.1, 0.1);
+    private static final ColorProvider PROVIDER = new ColorProvider() {
+        @Override
+        protected int getRawColor(float time, Vec3 position) {
+            return ADPigment.morphBetweenColors(PALETTE, GRADIENT, time / 70, position);
+        }
+    };
+
+    public AllayPigment(Properties properties) {
+        super(properties);
     }
 
     @Override
-    public ColorProvider provideColor(ItemStack itemStack, UUID uuid) {
-        return colorProvider;
-    }
-
-    protected MyColorProvided colorProvider = new MyColorProvided();
-
-    protected static class MyColorProvided extends ColorProvider {
-        @Override
-        protected int getRawColor(float v, Vec3d vec3d) {
-            return ADPigment.morphBetweenColors(new int[]{
-                    0xFF6fe4d3, 0xFF2db6d0, // Blue
-                    0xFFcfa0f3, 0xFFfecbe6 // Amethyst
-            },new Vec3d(0.1,0.1,0.1), v / 70, vec3d);
-        }
+    public ColorProvider provideColor(ItemStack stack, UUID owner) {
+        return PROVIDER;
     }
 }

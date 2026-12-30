@@ -3,77 +3,60 @@ package org.sophia.slate_work.blocks;
 import at.petrak.hexcasting.api.casting.eval.env.CircleCastEnv;
 import at.petrak.hexcasting.api.casting.eval.vm.CastingImage;
 import at.petrak.hexcasting.api.casting.iota.DoubleIota;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.state.property.DirectionProperty;
-import net.minecraft.state.property.Properties;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.shape.VoxelShape;
-import net.minecraft.world.BlockView;
-import org.sophia.slate_work.casting.mishap.MishapSpellCircleInvalidIota;
-import org.sophia.slate_work.casting.mishap.MishapSpellCircleNotEnoughArgs;
-import org.sophia.slate_work.registries.SlateWorksImageComponents;
+import at.petrak.hexcasting.api.casting.mishaps.MishapInvalidIota;
+import at.petrak.hexcasting.api.casting.mishaps.MishapNotEnoughArgs;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import org.sophia.slate_work.SlateWork;
 
-public class MuteLoci extends AbstractSlate {
-    public static final DirectionProperty FACING = Properties.FACING;
+import static net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING;
 
-    public MuteLoci(Settings p_49795_) {
-        super(p_49795_);
-        this.setDefaultState(this.stateManager.getDefaultState().with(ENERGIZED, false).with(FACING, Direction.NORTH).with(WATERLOGGED, false));
-    }
+public final class MuteLoci extends MountedLocus {
+    private static final VoxelShape UP = box(0, 0, 0, 16, 3, 16);
+    private static final VoxelShape DOWN = box(0, 13, 0, 16, 16, 16);
+    private static final VoxelShape EAST = box(0, 0, 0, 3, 16, 16);
+    private static final VoxelShape WEST = box(13, 0, 0, 16, 16, 16);
+    private static final VoxelShape SOUTH = box(0, 0, 0, 16, 16, 3);
+    private static final VoxelShape NORTH = box(0, 0, 13, 16, 16, 16);
+
+    public MuteLoci(Properties properties) { super(properties); }
 
     @Override
-    public ControlFlow acceptControlFlow(CastingImage castingImage, CircleCastEnv circleCastEnv, Direction direction,
-                                         BlockPos blockPos, BlockState blockState, ServerWorld serverWorld) {
-        var stack = castingImage.getStack();
-
-        var exitDirsSet = this.possibleExitDirections(blockPos, blockState, serverWorld);
-        exitDirsSet.remove(direction.getOpposite());
-        var exits = exitDirsSet.stream().map((dir) -> this.exitPositionFromDirection(blockPos, dir)).toList();
-
+    public ControlFlow acceptControlFlow(CastingImage image, CircleCastEnv env, Direction incoming, BlockPos pos,
+                                         BlockState state, ServerLevel world) {
+        var stack = image.getStack();
         if (stack.isEmpty()) {
-            this.fakeThrowMishap(
-                    blockPos, blockState, castingImage, circleCastEnv,
-                    new MishapSpellCircleNotEnoughArgs(1,0,blockPos)
-            );
+            fakeThrowMishap(pos, state, image, env, new MishapNotEnoughArgs(1, 0));
             return new ControlFlow.Stop();
         }
-
-        var last = stack.last();
-        stack = stack.init();
-        if (!(last instanceof DoubleIota)) {
-            this.fakeThrowMishap(
-                    blockPos, blockState, castingImage, circleCastEnv,
-                    MishapSpellCircleInvalidIota.ofType(last, 0, "double", blockPos)
-            );
+        var top = stack.getLast();
+        if (!(top instanceof DoubleIota number)) {
+            fakeThrowMishap(pos, state, image, env, MishapInvalidIota.ofType(top, 0, "double"));
             return new ControlFlow.Stop();
         }
-
-        var volume = ((DoubleIota) last).getDouble();
-        if (volume > 1 || volume < 0) {
-            this.fakeThrowMishap(
-                    blockPos, blockState, castingImage, circleCastEnv,
-                    MishapSpellCircleInvalidIota.of(last, 0, "double.between", blockPos,1, 0)
-            );
+        double volume = number.getDouble();
+        if (!(volume >= 0 && volume <= 1)) {
+            fakeThrowMishap(pos, state, image, env, MishapInvalidIota.of(top, 0, "double.between", 0, 1));
             return new ControlFlow.Stop();
         }
-
-        castingImage = castingImage.withComponent(SlateWorksImageComponents.MUTE_LOCI, volume);
-        return new ControlFlow.Continue(
-                castingImage.copy(stack, castingImage.getParenCount(), castingImage.getParenthesized(),
-                        castingImage.getEscapeNext(), castingImage.getSimulateNext(), castingImage.getOpsConsumed(), castingImage.getComponents()), exits);
+        var next = image.copy(stack.init(), image.getParenCount(), image.getParenthesized(),
+                image.getEscapeNext(), image.getSimulateNext(), image.getOpsConsumed(), image.getComponents());
+        return continueFrom(next.withComponent(SlateWork.CIRCLE_VOLUME.get(), volume), incoming, pos, state, world);
     }
 
-    public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return switch (state.get(FACING)){
-            case DOWN  -> createCuboidShape(0.0, 16 -3.0, 0.0, 16.0, 16.0, 16.0);
-            case UP -> createCuboidShape(0.0,0.0,0.0,16.0,3.0,16.0);
-            case NORTH -> createCuboidShape(0.0, 0.0, 16 -3.0, 16.0, 16.0, 16.0);
-            case SOUTH -> createCuboidShape(0.0, 0.0, 0.0, 16.0, 16.0, 3.0);
-            case WEST -> createCuboidShape(16 -3.0, 0.0, 0.0, 16.0, 16.0, 16.0);
-            case EAST -> createCuboidShape(0.0, 0.0, 0.0, 3.0, 16.0, 16.0);
+    @Override protected VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
+        return switch (state.getValue(FACING)) {
+            case UP -> UP;
+            case DOWN -> DOWN;
+            case EAST -> EAST;
+            case WEST -> WEST;
+            case SOUTH -> SOUTH;
+            case NORTH -> NORTH;
         };
     }
 }

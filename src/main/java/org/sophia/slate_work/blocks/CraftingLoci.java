@@ -1,223 +1,100 @@
 package org.sophia.slate_work.blocks;
 
 import at.petrak.hexcasting.api.block.circle.BlockCircleComponent;
-import at.petrak.hexcasting.api.casting.circles.ICircleComponent;
 import at.petrak.hexcasting.api.casting.eval.env.CircleCastEnv;
 import at.petrak.hexcasting.api.casting.eval.vm.CastingImage;
 import at.petrak.hexcasting.api.casting.iota.BooleanIota;
-import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
-import net.minecraft.block.BlockEntityProvider;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.Equipment;
-import net.minecraft.item.ItemStack;
-import net.minecraft.recipe.RecipeType;
-import net.minecraft.recipe.input.CraftingRecipeInput;
-
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.shape.VoxelShape;
-import net.minecraft.util.shape.VoxelShapes;
-import net.minecraft.world.BlockView;
-import net.minecraft.world.World;
-import org.jetbrains.annotations.Nullable;
+import at.petrak.hexcasting.common.lib.HexSounds;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.BlockHitResult;
+import org.sophia.slate_work.GUI.Ghost3x3ScreenHandler;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import org.sophia.slate_work.MissingStorage;
+import org.sophia.slate_work.SlateWork;
 import org.sophia.slate_work.blocks.entities.CraftingLociEntity;
-import org.sophia.slate_work.blocks.entities.StorageLociEntity;
-import org.sophia.slate_work.casting.mishap.MishapNoStorageLoci;
-import org.sophia.slate_work.misc.CircleHelper;
 
-import java.util.*;
+import java.util.EnumSet;
 
-import static at.petrak.hexcasting.common.lib.HexSounds.IMPETUS_REDSTONE_DING;
+public final class CraftingLoci extends BlockCircleComponent implements EntityBlock {
+    private static final VoxelShape OUTLINE = Shapes.or(
+        box(0, 0, 0, 16, 2, 2), box(0, 0, 0, 2, 2, 16),
+        box(14, 0, 0, 16, 2, 16), box(0, 0, 14, 16, 2, 16),
+        box(7, 0, 0, 9, 14, 2), box(7, 0, 14, 9, 14, 16),
+        box(0, 0, 7, 2, 14, 9), box(14, 0, 7, 16, 14, 9),
+        box(5, 4, 5, 11, 10, 11), box(0, 6, 7, 16, 8, 9),
+        box(7, 6, 0, 9, 8, 16), box(0, 12, 0, 16, 14, 16));
 
-public class CraftingLoci extends BlockCircleComponent implements BlockEntityProvider, Equipment {
-
-    public CraftingLoci(Settings p_49795_) {
-        super(p_49795_);
-        this.setDefaultState(this.stateManager.getDefaultState().with(ENERGIZED, false));
+    public CraftingLoci(Properties properties) {
+        super(properties);
+        registerDefaultState(stateDefinition.any().setValue(ENERGIZED, false));
     }
 
     @Override
-    public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return VoxelShapes.union(
-                // Foundation
-                createCuboidShape(0,0,0,16,2,2),
-                createCuboidShape(0,0,0,2,2,16),
-                createCuboidShape(14,0,0,16,2,16),
-                createCuboidShape(0,0,14,16,2,16),
-
-                // Vertical bars
-                createCuboidShape(7,0,0,9,14,2),
-                createCuboidShape(7,0,14,9,14,16),
-                createCuboidShape(0,0,7,2,14,9),
-                createCuboidShape(14,0,7,16,14,9),
-
-                // Center Cube + center bars
-                createCuboidShape(5,4,5,11,10,11),
-                createCuboidShape(0,6,7,16,8,9),
-                createCuboidShape(7,6,0,9,8,16),
-
-                // Top slate
-                createCuboidShape(0,12,0,16,14,16)
-        );
+    protected VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
+        return OUTLINE;
     }
 
     @Override
-    public Direction normalDir(BlockPos blockPos, BlockState blockState, World world, int i) {
-        return Direction.UP;
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (!(level.getBlockEntity(pos) instanceof CraftingLociEntity assembler)) return InteractionResult.PASS;
+        if (player instanceof ServerPlayer serverPlayer) {
+            serverPlayer.openMenu(new SimpleMenuProvider(
+                (id, inventory, opener) -> new Ghost3x3ScreenHandler(id, inventory, assembler),
+                Component.translatable(getDescriptionId())));
+        }
+        return InteractionResult.SUCCESS;
+    }
+
+    @Override public CraftingLociEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new CraftingLociEntity(pos, state);
+    }
+    @Override public Direction normalDir(BlockPos pos, BlockState state, Level world, int depth) { return Direction.UP; }
+    @Override public float particleHeight(BlockPos pos, BlockState state, Level world) { return 0.5F; }
+    @Override public boolean canEnterFromDirection(Direction incoming, BlockPos pos, BlockState state, ServerLevel world) {
+        return incoming != Direction.UP;
     }
 
     @Override
-    public float particleHeight(BlockPos blockPos, BlockState blockState, World world) {
-        return 0.5f;
-    }
-    @Override
-    public boolean canEnterFromDirection(Direction direction, BlockPos blockPos, BlockState blockState, ServerWorld serverWorld) {
-        return direction != Direction.UP;
+    public EnumSet<Direction> possibleExitDirections(BlockPos pos, BlockState state, Level world) {
+        var exits = EnumSet.allOf(Direction.class);
+        exits.remove(Direction.UP);
+        return exits;
     }
 
     @Override
-    public EnumSet<Direction> possibleExitDirections(BlockPos blockPos, BlockState blockState, World world) {
-        EnumSet<Direction> z = EnumSet.allOf(Direction.class);
-        z.remove(Direction.UP);
-        return z;
-    }
-
-    @Override
-    public ICircleComponent.ControlFlow acceptControlFlow(CastingImage castingImage, CircleCastEnv circleCastEnv, Direction direction, BlockPos blockPos, BlockState blockState, ServerWorld serverWorld) {
-        BlockEntity entity = serverWorld.getBlockEntity(blockPos);
-
-        if (entity instanceof CraftingLociEntity craftingLoci) {
-            var stack = castingImage.getStack();
-            var exitDirsSet = this.possibleExitDirections(blockPos, blockState, serverWorld);
-            exitDirsSet.remove(direction.getOpposite());
-            var exits = exitDirsSet.stream().map((dir) -> this.exitPositionFromDirection(blockPos, dir)).toList();
-
-            var storages = CircleHelper.INSTANCE.getLists(circleCastEnv);
-            if (storages.isEmpty()) {
-                this.fakeThrowMishap(
-                        blockPos, blockState, castingImage, circleCastEnv,
-                        new MishapNoStorageLoci(blockPos)
-                );
-                return new ControlFlow.Stop();
-            }
-
-            var entities = CircleHelper.INSTANCE.getStorage(circleCastEnv);
-            if (entities.size() * 16 <= storages.size()) { // Woops! No storage
-                stack = stack.prepended(new BooleanIota(false));
-                return new ControlFlow.Continue(
-                        castingImage.copy(stack, castingImage.getParenCount(), castingImage.getParenthesized(),
-                                castingImage.getEscapeNext(), castingImage.getSimulateNext(), castingImage.getOpsConsumed(),
-                                castingImage.getComponents()),
-                        exits);
-            }
-
-            // Idk mate, this is what Hexal Does
-            List<ItemStack> innerStacks = new ArrayList<>(9);
-            for (int i = 0 ; i < 9 ; i++){
-                innerStacks.add(ItemStack.EMPTY);
-            }
-
-            Map<ItemVariant, Integer> shoppingList = new HashMap<>();
-            for (int i = 0; i < 9; i++) {
-                var temp = craftingLoci.getStack(i);
-                ItemVariant variant = ItemVariant.of(temp);
-                if (!storages.containsKey(variant)) { // If we cant find the variant, kill the search and push false
-                    stack = stack.appended(new BooleanIota(false));
-                    return new ControlFlow.Continue(
-                            castingImage.copy(stack, castingImage.getParenCount(), castingImage.getParenthesized(),
-                                    castingImage.getEscapeNext(), castingImage.getSimulateNext(), castingImage.getOpsConsumed(),
-                                    castingImage.getComponents()),
-                            exits);
-                }
-
-                // If we know the item is there, increment it, else, add it
-                if (shoppingList.containsKey(variant)) shoppingList.put(variant, shoppingList.get(variant) + craftingLoci.getCraftCount());
-                else shoppingList.put(variant, craftingLoci.getCraftCount());
-                innerStacks.set(i, temp);
-            }
-
-            var container = CraftingRecipeInput.create(3, 3, innerStacks);
-            var recipeOpt = serverWorld.getRecipeManager().getFirstMatch(RecipeType.CRAFTING, container, serverWorld);
-
-            if (recipeOpt.isEmpty()) { // If a recipe was not found, then yadadada
-                stack = stack.appended(new BooleanIota(false));
-                return new ControlFlow.Continue(
-                        castingImage.copy(stack, castingImage.getParenCount(), castingImage.getParenthesized(),
-                                castingImage.getEscapeNext(), castingImage.getSimulateNext(), castingImage.getOpsConsumed(),
-                                castingImage.getComponents()),
-                        exits);
-            }
-
-            for (var pair : shoppingList.entrySet()) { // Here we check if what we want is less than what we have
-                if (pair.getKey().isBlank())
-                    continue;
-                var slot = storages.get(pair.getKey());
-                if (slot.getCount() < pair.getValue()) { // If so, kill and push false
-                    stack = stack.appended(new BooleanIota(false));
-                    return new ControlFlow.Continue(
-                            castingImage.copy(stack, castingImage.getParenCount(), castingImage.getParenthesized(),
-                                    castingImage.getEscapeNext(), castingImage.getSimulateNext(), castingImage.getOpsConsumed(),
-                                    castingImage.getComponents()),
-                            exits);
-                } else {
-                    StorageLociEntity loci = (StorageLociEntity) serverWorld.getBlockEntity(slot.getPos());
-                    loci.removeStack(
-                        loci.getSlot(slot.getItem()), pair.getValue()
-                    );
-                }
-            }
-
-            for (int i = 0; i < craftingLoci.getCraftCount(); i++) {
-                var outputItem = recipeOpt.get().value().craft(container, serverWorld.getRegistryManager());
-                var remainderItems = recipeOpt.get().value().getRemainder(container);
-
-                CircleHelper.INSTANCE.storeItems(circleCastEnv, outputItem);
-                for (var item : remainderItems) {
-                    CircleHelper.INSTANCE.storeItems(circleCastEnv, item);
-                }
-            }
-
-            serverWorld.playSound(null, blockPos, IMPETUS_REDSTONE_DING.value(), SoundCategory.BLOCKS, 1.0F, 1F);
-            stack = stack.appended(new BooleanIota(true));
-            return new ControlFlow.Continue(
-                    castingImage.copy(stack, castingImage.getParenCount(), castingImage.getParenthesized(),
-                            castingImage.getEscapeNext(), castingImage.getSimulateNext(), castingImage.getOpsConsumed(),
-                            castingImage.getComponents()),
-                    exits);
-        } else {
+    public ControlFlow acceptControlFlow(CastingImage image, CircleCastEnv env, Direction incoming, BlockPos pos,
+                                         BlockState state, ServerLevel world) {
+        if (!(world.getBlockEntity(pos) instanceof CraftingLociEntity assembler)) return new ControlFlow.Stop();
+        var positions = image.getComponent(SlateWork.LOCI.get());
+        var vessels = positions == null ? java.util.List.<StorageLocusEntity>of() : positions.stream().distinct()
+            .map(world::getBlockEntity).filter(StorageLocusEntity.class::isInstance)
+            .map(StorageLocusEntity.class::cast).toList();
+        if (vessels.isEmpty()) {
+            fakeThrowMishap(pos, state, image, env, new MissingStorage());
             return new ControlFlow.Stop();
         }
-    }
 
-
-    @Override
-    public @Nullable BlockEntity createBlockEntity(BlockPos pos, BlockState state) {
-        return new CraftingLociEntity(pos,state);
-    }
-
-    @Override
-    public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, BlockHitResult hit) {
-        if (world.isClient) {
-            return ActionResult.SUCCESS;
-        } else {
-            BlockEntity blockEntity = world.getBlockEntity(pos);
-            if (blockEntity instanceof CraftingLociEntity loci) {
-                player.openHandledScreen(loci);
-            }
-            return ActionResult.CONSUME;
-        }
-    }
-
-    @Override
-    public EquipmentSlot getSlotType() {
-        return EquipmentSlot.HEAD;
+        var crafted = assembler.craft(world, vessels.stream().map(StorageLocusEntity::storage).toList());
+        if (crafted) world.playSound(null, pos, HexSounds.IMPETUS_REDSTONE_DING.value(), SoundSource.BLOCKS, 1.0F, 1.0F);
+        var exits = possibleExitDirections(pos, state, world);
+        exits.remove(incoming.getOpposite());
+        return new ControlFlow.Continue(
+            image.copy(image.getStack().appended(new BooleanIota(crafted)), image.getParenCount(), image.getParenthesized(),
+                image.getEscapeNext(), image.getSimulateNext(), image.getOpsConsumed(), image.getComponents()),
+            exits.stream().map(direction -> exitPositionFromDirection(pos, direction)).toList());
     }
 }

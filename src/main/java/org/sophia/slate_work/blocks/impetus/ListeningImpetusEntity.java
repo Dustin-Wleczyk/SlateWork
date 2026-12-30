@@ -1,177 +1,97 @@
 package org.sophia.slate_work.blocks.impetus;
 
-import at.petrak.hexcasting.api.addldata.ADIotaHolder;
-import at.petrak.hexcasting.api.block.circle.BlockCircleComponent;
 import at.petrak.hexcasting.api.casting.circles.BlockEntityAbstractImpetus;
-import at.petrak.hexcasting.api.casting.circles.CircleExecutionState;
-import at.petrak.hexcasting.api.casting.circles.ICircleComponent;
 import at.petrak.hexcasting.api.casting.iota.EntityIota;
 import at.petrak.hexcasting.api.casting.iota.Iota;
-import at.petrak.hexcasting.api.casting.iota.NullIota;
+import at.petrak.hexcasting.api.casting.mishaps.MishapInvalidIota;
 import at.petrak.hexcasting.api.utils.TreeList;
-import at.petrak.hexcasting.common.lib.HexSounds;
 import com.mojang.datafixers.util.Pair;
-import net.minecraft.block.BlockState;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.registry.RegistryWrapper;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.world.World;
-import org.jetbrains.annotations.Nullable;
-import org.sophia.slate_work.misc.ICircleSpeedValue;
-import org.sophia.slate_work.mixins.MixinCircleExecInvoker;
-import org.sophia.slate_work.registries.SlateWorksBlockRegistry;
-import org.sophia.slate_work.registries.SlateWorksImageComponents;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import org.jspecify.annotations.Nullable;
+import org.sophia.slate_work.SlateWork;
 import ram.talia.moreiotas.api.casting.iota.StringIota;
 
 import java.util.List;
 
-public class ListeningImpetusEntity extends BlockEntityAbstractImpetus implements ADIotaHolder {
+public final class ListeningImpetusEntity extends BlockEntityAbstractImpetus {
+    public static final int RADIUS = 16;
     public static final String DEFAULT =
-            "Hi! You just found out about the default Listening Impetus string. If you send this exact one, it will be triggered. This was a bug, but I kept it because it was funny";
-    private String string = DEFAULT;
-    private EntityIota playerIota = null;
-    private StringIota textIota = null;
+        "Hi! You just found out about the default Listening Impetus string. If you send this exact one, it will be triggered. This was a bug, but I kept it because it was funny";
 
-    public ListeningImpetusEntity(BlockPos pWorldPosition, BlockState pBlockState) {
-        super(SlateWorksBlockRegistry.LISTENING_IMPETUS_ENTITY, pWorldPosition, pBlockState);
+    private String moniker = DEFAULT;
+
+    public ListeningImpetusEntity(BlockPos pos, BlockState state) {
+        super(SlateWork.LISTENING_ENTITY.get(), pos, state);
     }
 
-    public void setIotas(EntityIota player, StringIota text){
-        this.textIota = text;
-        this.playerIota = player;
-    }
+    public String moniker() { return moniker; }
 
-    public boolean isRunning(){
-        return this.executionState != null;
-    }
-
-    @Override
-    public void startExecution(ServerPlayerEntity realPlayer) {
-        if (this.world == null)
-            return; // TODO: error here?
-        if (this.world.isClient)
-            return; // TODO: error here?
-
-        if (playerIota == null && textIota == null)
-            return;
-
-        if (this.executionState != null) {
-            return;
-        }
-        var result = CircleExecutionState.createNew(this, null);
-        if (result.isErr()) {
-            var errPos = result.unwrapErr();
-            if (errPos == null) {
-                ICircleComponent.sfx(this.getPos(), this.getCachedState(), this.world, null, false);
-                this.postNoExits(this.getPos());
-            } else {
-                ICircleComponent.sfx(errPos, this.world.getBlockState(errPos), this.world, null, false);
-                this.postDisplay(Text.translatable("hexcasting.tooltip.circle.no_closure",
-                                Text.literal(errPos.toShortString()).formatted(Formatting.RED)),
-                        new ItemStack(Items.LEAD));
-            }
-
-            return;
-        }
-        realPlayer.playSound(HexSounds.IMPETUS_REDSTONE_DING.value(), 1f, 0.5f);
-        this.executionState = result.unwrap();
-        var image = this.executionState.currentImage;
-        image = image.withComponent(SlateWorksImageComponents.LISTENING_IMPETUS, playerIota.getEntityId());
-        var stack = TreeList.<Iota>empty();
-
-        stack = stack.appended(textIota);
-        stack = stack.appended(playerIota);
-
-        var newImage = image.copy(stack, image.getParenCount(), image.getParenthesized(), image.getEscapeNext(),
-                image.getSimulateNext(), image.getOpsConsumed(), image.getComponents());
-        ((ICircleSpeedValue) this.executionState).slate_work$setImage(newImage);
-
-        this.clearDisplay();
-        var serverLevel = (ServerWorld) this.world;
-        serverLevel.scheduleBlockTick(this.getPos(), this.getCachedState().getBlock(),
-                ((MixinCircleExecInvoker) this.executionState).slate_work$getTickSpeed());
-        serverLevel.setBlockState(this.getPos(),
-                this.getCachedState().with(BlockCircleComponent.ENERGIZED, true));
-    }
-
-    public String getString() {
-        return string;
-    }
-
-    public void setString(String string) {
-        if (!string.isBlank()){
-            this.string = string;
-        }
-    }
-
-    public boolean isDefault(){
-        return DEFAULT.equals(string);
-    }
-
-    @Override
-    public void clear() {
-        this.setString(DEFAULT);
-    }
-
-    @Override
-    public void applyScryingLensOverlay(List<Pair<ItemStack, Text>> lines, BlockState state, BlockPos pos,
-                                        PlayerEntity observer, World world, Direction hitFace) {
-        super.applyScryingLensOverlay(lines, state, pos, observer, world, hitFace);
-        if (this.isDefault()){
-            lines.add(new Pair<>(Items.NAME_TAG.getDefaultStack(), Text.translatable("slate_work.scrying.impetus.listening.unbound")));
-        } else {
-            lines.add(new Pair<>(Items.NAME_TAG.getDefaultStack(),
-                    Text.translatable("slate_work.scrying.impetus.listening.bound").append(Text.literal(" " + this.string).formatted(Formatting.LIGHT_PURPLE,Formatting.BOLD))));
+    public void bind(String text) {
+        if (!text.isBlank() && !moniker.equals(text)) {
+            moniker = text;
+            sync();
         }
     }
 
     @Override
-    protected void saveModData(NbtCompound tag, RegistryWrapper.WrapperLookup registries) {
-        super.saveModData(tag, registries);
-        tag.putString("string_listen", string);
+    public void startExecution(@Nullable ServerPlayer player) {
+        // A normal right click has no speaker or message to put on the stack.
     }
 
-    @Override
-    protected void loadModData(NbtCompound tag, RegistryWrapper.WrapperLookup registries) {
-        super.loadModData(tag, registries);
-        this.setString(tag.getString("string_listen"));
-    }
-
-    @Override
-    public @Nullable Iota readIota() {
-        return StringIota.makeUnchecked(this.string);
-    }
-
-    @Override
-    public boolean writeIota(@Nullable Iota iota, boolean simulate) {
-        if (iota instanceof StringIota text){
-            if (!text.getString().isBlank()){
-                if (!simulate) {
-                    this.string = text.getString();
-                    this.sync();
-                }
-                return true;
-            }
-        } else if (iota instanceof NullIota) {
-            if (!simulate){
-                this.string = ListeningImpetusEntity.DEFAULT;
-                this.sync();
-            }
-            return true;
+    boolean hear(ServerPlayer sender, String message, boolean hextended) {
+        if (getExecutionState() != null) return false;
+        String contents = message.substring(moniker.length()).stripLeading();
+        StringIota payload;
+        try {
+            payload = StringIota.make(contents.isBlank() ? " " : contents);
+        } catch (MishapInvalidIota oversized) {
+            return false;
         }
-        return false;
-    }
+        super.startExecution(null);
+        var wave = getExecutionState();
+        if (wave == null) return true;
 
-    @Override
-    public boolean writeable() {
+        var image = wave.currentImage.withComponent(SlateWork.LISTENING_SPEAKER.get(), sender.getUUID());
+        if (hextended) image = image.withComponent(SlateWork.WHISPER_EXTENDED.get(), true);
+        var stack = TreeList.<Iota>empty().appended(payload).appended(new EntityIota(sender));
+        wave.currentImage = image.copy(stack, image.getParenCount(), image.getParenthesized(),
+            image.getEscapeNext(), image.getSimulateNext(), image.getOpsConsumed(), image.getComponents());
+        sync();
         return true;
+    }
+
+    @Override
+    protected void loadModData(ValueInput input) {
+        super.loadModData(input);
+        var saved = input.getStringOr("string_listen", DEFAULT);
+        moniker = saved.isBlank() ? DEFAULT : saved;
+    }
+
+    @Override
+    protected void saveModData(ValueOutput output) {
+        super.saveModData(output);
+        output.putString("string_listen", moniker);
+    }
+
+    @Override
+    public void applyScryingLensOverlay(List<Pair<ItemStack, Component>> lines, BlockState state, BlockPos pos,
+                                       Player observer, Level world, Direction hitFace) {
+        super.applyScryingLensOverlay(lines, state, pos, observer, world, hitFace);
+        var text = moniker.equals(DEFAULT)
+            ? Component.translatable("slate_work.scrying.impetus.listening.unbound")
+            : Component.translatable("slate_work.scrying.impetus.listening.bound")
+                .append(Component.literal(" " + moniker).withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
+        lines.add(Pair.of(new ItemStack(Items.NAME_TAG), text));
     }
 }

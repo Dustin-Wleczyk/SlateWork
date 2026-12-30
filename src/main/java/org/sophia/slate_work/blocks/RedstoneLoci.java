@@ -3,174 +3,138 @@ package org.sophia.slate_work.blocks;
 import at.petrak.hexcasting.api.casting.eval.env.CircleCastEnv;
 import at.petrak.hexcasting.api.casting.eval.vm.CastingImage;
 import at.petrak.hexcasting.api.casting.iota.DoubleIota;
+import at.petrak.hexcasting.api.casting.mishaps.MishapInvalidIota;
+import at.petrak.hexcasting.api.casting.mishaps.MishapNotEnoughArgs;
 import at.petrak.hexcasting.common.lib.HexSounds;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.state.StateManager;
-import net.minecraft.state.property.BooleanProperty;
-import net.minecraft.state.property.IntProperty;
-import net.minecraft.state.property.Properties;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.random.Random;
-import net.minecraft.util.shape.VoxelShape;
-import net.minecraft.world.BlockView;
-import net.minecraft.world.World;
-import net.minecraft.world.WorldAccess;
-import org.sophia.slate_work.casting.mishap.MishapSpellCircleInvalidIota;
-import org.sophia.slate_work.casting.mishap.MishapSpellCircleNotEnoughArgs;
-import org.sophia.slate_work.misc.ICircleSpeedValue;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.redstone.Orientation;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jspecify.annotations.Nullable;
+import org.sophia.slate_work.mixins.CircleExecutionAccess;
 
-public class RedstoneLoci extends AbstractSlate {
-    public static final BooleanProperty POWERED = Properties.POWERED;
-    public static final BooleanProperty RECEIVE = BooleanProperty.of("receive");
-    public static final IntProperty POWER = Properties.POWER;
 
-    @Override
-    public Direction normalDir(BlockPos pos, BlockState bs, World world, int recursionLeft) {
-        return super.normalDir(pos, bs, world, recursionLeft);
+import static net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING;
+import static net.minecraft.world.level.block.state.properties.BlockStateProperties.POWER;
+import static net.minecraft.world.level.block.state.properties.BlockStateProperties.POWERED;
+
+public final class RedstoneLoci extends MountedLocus {
+    public static final BooleanProperty RECEIVE = BooleanProperty.create("receive");
+    private static final VoxelShape FLOOR = box(0, 0, 0, 16, 5, 16);
+    private static final VoxelShape CEILING = box(0, 11, 0, 16, 16, 16);
+    private static final VoxelShape NORTH = box(0, 0, 11, 16, 16, 16);
+    private static final VoxelShape SOUTH = box(0, 0, 0, 16, 16, 5);
+    private static final VoxelShape EAST = box(0, 0, 0, 5, 16, 16);
+    private static final VoxelShape WEST = box(11, 0, 0, 16, 16, 16);
+
+    public RedstoneLoci(Properties properties) {
+        super(properties);
+        registerDefaultState(defaultBlockState().setValue(RECEIVE, false).setValue(POWERED, false).setValue(POWER, 0));
     }
 
-    public RedstoneLoci(Settings p_49795_) {
-        super(p_49795_);
-        this.setDefaultState(this.stateManager.getDefaultState().with(POWER, 0).with(POWERED, false).with(WATERLOGGED, false).with(RECEIVE, false));
-    }
-
-    @Override
-    protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
-        super.appendProperties(builder);
-        builder.add(POWER, POWERED, RECEIVE);
-    }
-
-    @Override
-    public boolean emitsRedstonePower(BlockState state) {
-        return true;
+    @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        super.createBlockStateDefinition(builder);
+        builder.add(RECEIVE, POWERED, POWER);
     }
 
     @Override
-    public int getWeakRedstonePower(BlockState state, BlockView world, BlockPos pos, Direction direction) {
-        return state.get(POWERED) && state.get(FACING).getOpposite() != direction ? state.get(POWER) : 0;
-    }
-
-    @Override
-    public int getComparatorOutput(BlockState pState, World pLevel, BlockPos pPos) {
-        return pState.get(POWERED) ? 15 : 0;
-    }
-
-    @Override
-    public void scheduledTick(BlockState state, ServerWorld world, BlockPos pos, Random random) {
-        world.setBlockState(pos, state.with(POWERED, false), Block.NOTIFY_LISTENERS);
-        this.updateNeighbors(world, pos, state);
-    }
-
-    private void updateNeighbors(World world, BlockPos pos, BlockState bs){
-        world.updateNeighborsAlways(pos, this);
-        world.updateNeighborsAlways(pos.offset(bs.get(FACING).getOpposite()), this);
-    }
-
-    private void scheduleTick(WorldAccess world, BlockPos pos, int time) {
-        if (!world.isClient()) {
-            world.scheduleBlockTick(pos, this, time);
-        }
-    }
-
-    @Override
-    public void randomTick(BlockState state, ServerWorld world, BlockPos pos, Random random) {
-        // Dont do anything!
-    }
-
-    @Override
-    protected ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, BlockHitResult hit) {
-        world.setBlockState(pos, state.with(RECEIVE, !state.get(RECEIVE)));
-        world.playSound(player, pos, HexSounds.FLIGHT_FINISH.value(), SoundCategory.BLOCKS, 1.0f, 1f);
-        return super.onUse(state, world, pos, player, hit);
-    }
-
-    @Override
-    protected void neighborUpdate(BlockState state, World world, BlockPos pos, Block sourceBlock, BlockPos sourcePos, boolean notify) {
-        super.neighborUpdate(state, world, pos, sourceBlock, sourcePos, notify);
-        if (state.get(RECEIVE)){
-            int power = world.getReceivedRedstonePower(pos);
-            if (power > 0) {
-                world.setBlockState(pos, state.with(POWER, power));
-            }
-        }
-    }
-
-    @Override
-    public ControlFlow acceptControlFlow(CastingImage imageIn, CircleCastEnv env, Direction enterDir, BlockPos pos, BlockState bs, ServerWorld world) {
-        var stack = imageIn.getStack();
-        var exitDirsSet = this.possibleExitDirections(pos, bs, world);
-        exitDirsSet.remove(enterDir.getOpposite());
-        var exits = exitDirsSet.stream().map((dir) -> this.exitPositionFromDirection(pos, dir)).toList();
-
-        var imp = env.getImpetus();
-        if (imp != null && imp.getExecutionState() != null){
-            this.scheduleTick(world, pos,
-                    ((ICircleSpeedValue) env.getImpetus().getExecutionState()).slate_work$getTickSpeed()
-            );
-        }
-
-        if (bs.get(RECEIVE)) {
-            int power = world.getReceivedRedstonePower(pos);
+    public ControlFlow acceptControlFlow(CastingImage image, CircleCastEnv env, Direction incoming, BlockPos pos,
+                                         BlockState state, ServerLevel world) {
+        var stack = image.getStack();
+        int power;
+        if (state.getValue(RECEIVE)) {
+            power = world.getBestNeighborSignal(pos);
             stack = stack.appended(new DoubleIota(power));
-            var newbs = bs.with(POWER, power).with(POWERED, true);
-            world.setBlockState(pos, newbs);
-
-            return new ControlFlow.Continue(imageIn.copy(stack, imageIn.getParenCount(), imageIn.getParenthesized(),
-                    imageIn.getEscapeNext(), imageIn.getSimulateNext(), imageIn.getOpsConsumed(), imageIn.getComponents()), exits);
+        } else {
+            if (stack.isEmpty()) {
+                fakeThrowMishap(pos, state, image, env, new MishapNotEnoughArgs(1, 0));
+                return new ControlFlow.Stop();
+            }
+            var value = stack.getLast();
+            if (!(value instanceof DoubleIota number)) {
+                fakeThrowMishap(pos, state, image, env, MishapInvalidIota.ofType(value, 0, "double"));
+                return new ControlFlow.Stop();
+            }
+            double raw = number.getDouble();
+            if (!Double.isFinite(raw) || raw < 0 || raw > 15) {
+                fakeThrowMishap(pos, state, image, env, MishapInvalidIota.of(value, 0, "double.between", 0, 15));
+                return new ControlFlow.Stop();
+            }
+            power = (int) raw;
+            stack = stack.dropRight(1);
         }
-
-        if (stack.isEmpty()) {
-            this.fakeThrowMishap(
-                    pos, bs, imageIn, env,
-                    new MishapSpellCircleNotEnoughArgs(1,0, pos)
-            );
-            return new ControlFlow.Stop();
-        }
-
-        var last = stack.last();
-        stack = stack.init();
-
-        if (!(last instanceof DoubleIota)) {
-            this.fakeThrowMishap(
-                    pos, bs, imageIn, env,
-                    MishapSpellCircleInvalidIota.ofType(last, 0, "int", pos)
-            );
-            return new ControlFlow.Stop();
-        }
-        var power = (int) ((DoubleIota) last).getDouble();
-        if (power > 15 || power < 0) {
-            this.fakeThrowMishap(
-                    pos, bs, imageIn, env,
-                    MishapSpellCircleInvalidIota.of(last, 0, "int.between", pos,15, 0)
-            );
-            return new ControlFlow.Stop();
-        }
-        var newbs = bs.with(POWER, power).with(POWERED, true);
-        world.setBlockState(pos, newbs);
-        this.updateNeighbors(world, pos, newbs);
-
-        return new ControlFlow.Continue(imageIn.copy(stack, imageIn.getParenCount(), imageIn.getParenthesized(),
-                imageIn.getEscapeNext(), imageIn.getSimulateNext(), imageIn.getOpsConsumed(), imageIn.getComponents()), exits);
+        var execution = env.getImpetus() == null ? null : env.getImpetus().getExecutionState();
+        int duration = execution == null ? 10 : ((CircleExecutionAccess) execution).slateWorkTickSpeed();
+        world.scheduleTick(pos, this, duration);
+        updatePower(world, pos, state, state.setValue(POWERED, true).setValue(POWER, power));
+        return continueFrom(image.copy(stack, image.getParenCount(), image.getParenthesized(),
+            image.getEscapeNext(), image.getSimulateNext(), image.getOpsConsumed(), image.getComponents()),
+            incoming, pos, state, world);
     }
 
+    @Override protected void tick(BlockState state, ServerLevel world, BlockPos pos, RandomSource random) {
+        if (state.getValue(POWERED)) updatePower(world, pos, state, state.setValue(POWERED, false));
+    }
 
-    @Override
-    public VoxelShape getOutlineShape(BlockState pState, BlockView pLevel, BlockPos pPos, ShapeContext pContext) {
-        return switch (pState.get(FACING)){
-            case DOWN -> createCuboidShape(0.0, 16 -5.0, 0.0, 16.0, 16.0, 16.0);
-            case UP -> createCuboidShape(0.0,0.0,0.0,16.0,5.0,16.0);
-            case NORTH -> createCuboidShape(0.0, 0.0, 16 -5.0, 16.0, 16.0, 16.0);
-            case SOUTH -> createCuboidShape(0.0, 0.0, 0.0, 16.0, 16.0, 5.0);
-            case WEST -> createCuboidShape(16 -5.0, 0.0, 0.0, 16.0, 16.0, 16.0);
-            case EAST -> createCuboidShape(0.0, 0.0, 0.0, 5.0, 16.0, 16.0);
+    @Override protected InteractionResult useWithoutItem(BlockState state, Level world, BlockPos pos, Player player,
+                                                         BlockHitResult hit) {
+        if (!world.isClientSide()) {
+            updatePower(world, pos, state, state.cycle(RECEIVE).setValue(POWERED, false));
+            world.playSound(null, pos, HexSounds.FLIGHT_FINISH.value(), SoundSource.BLOCKS, 1f, 1f);
+        }
+        return InteractionResult.SUCCESS;
+    }
+
+    @Override protected void neighborChanged(BlockState state, Level world, BlockPos pos, Block source,
+                                              @Nullable Orientation orientation, boolean movedByPiston) {
+        if (!world.isClientSide() && state.getValue(RECEIVE) && !state.getValue(POWERED)) {
+            int input = world.getBestNeighborSignal(pos);
+            if (input > 0 && input != state.getValue(POWER)) world.setBlock(pos, state.setValue(POWER, input), Block.UPDATE_CLIENTS);
+        }
+    }
+
+    private void updatePower(Level world, BlockPos pos, BlockState before, BlockState after) {
+        world.setBlockAndUpdate(pos, after);
+        if (before.getValue(POWERED) != after.getValue(POWERED) || before.getValue(POWER) != after.getValue(POWER)) {
+            world.updateNeighborsAt(pos.relative(after.getValue(FACING).getOpposite()), this);
+        }
+    }
+
+    @Override protected boolean isSignalSource(BlockState state) { return true; }
+
+    @Override protected int getSignal(BlockState state, BlockGetter world, BlockPos pos, Direction direction) {
+        return state.getValue(POWERED) && state.getValue(FACING).getOpposite() != direction ? state.getValue(POWER) : 0;
+    }
+
+    @Override public int getAnalogOutputSignal(BlockState state, Level world, BlockPos pos, Direction direction) {
+        return state.getValue(POWERED) ? 15 : 0;
+    }
+
+    @Override protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel world, BlockPos pos, boolean movedByPiston) {
+        if (state.getValue(POWERED)) world.updateNeighborsAt(pos.relative(state.getValue(FACING).getOpposite()), this);
+    }
+
+    @Override protected VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
+        return switch (state.getValue(FACING)) {
+            case UP -> FLOOR;
+            case DOWN -> CEILING;
+            case NORTH -> NORTH;
+            case SOUTH -> SOUTH;
+            case EAST -> EAST;
+            case WEST -> WEST;
         };
     }
 }

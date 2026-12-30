@@ -1,123 +1,108 @@
 package org.sophia.slate_work.GUI;
 
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.inventory.Inventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.recipe.RecipeType;
-import net.minecraft.recipe.input.CraftingRecipeInput;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.util.collection.DefaultedList;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
+import org.sophia.slate_work.SlateWork;
 import org.sophia.slate_work.blocks.entities.CraftingLociEntity;
-import org.sophia.slate_work.misc.DumbDumbInv;
 
-import java.util.ArrayList;
 import java.util.List;
 
-import static org.sophia.slate_work.Slate_work.GHOST_3X3_SCREEN;
+public final class Ghost3x3ScreenHandler extends AbstractContainerMenu {
+    private static final int PREVIEW = 0;
+    private static final int FIRST_GRID_SLOT = 1;
+    private static final int FIRST_PLAYER_SLOT = FIRST_GRID_SLOT + CraftingLociEntity.GRID_SIZE;
 
-public class Ghost3x3ScreenHandler extends ScreenHandler {
-    private final Inventory inventory;
-    private final World world;
+    private final SimpleContainer display = new SimpleContainer(FIRST_PLAYER_SLOT);
+    private final @Nullable CraftingLociEntity assembler;
+    private @Nullable Object shownRecipes;
 
-    public Ghost3x3ScreenHandler(int syncId, PlayerInventory inventory, PlayerInventory playerInventory, Inventory blockEntity) {
-        this(syncId, playerInventory, blockEntity);
+    public Ghost3x3ScreenHandler(int id, Inventory playerInventory) {
+        this(id, playerInventory, null);
     }
 
-    public Ghost3x3ScreenHandler(int id, PlayerInventory playerInventory, BlockPos pos) {
-        this(id,playerInventory, playerInventory,
-                new DumbDumbInv((CraftingLociEntity) playerInventory.player.getWorld().getBlockEntity(pos))
-        );
+    public Ghost3x3ScreenHandler(int id, Inventory playerInventory, @Nullable CraftingLociEntity assembler) {
+        super(SlateWork.GHOST_3X3_SCREEN.get(), id);
+        this.assembler = assembler;
+        addSlot(new DisplaySlot(PREVIEW, 138, 32));
+        for (int slot = 0; slot < CraftingLociEntity.GRID_SIZE; slot++) {
+            addSlot(new DisplaySlot(FIRST_GRID_SLOT + slot, 62 + slot % 3 * 18, 14 + slot / 3 * 18));
+        }
+        addStandardInventorySlots(playerInventory, 8, 84);
+        refreshDisplay();
     }
 
-    public Ghost3x3ScreenHandler(int syncId, PlayerInventory playerInventory, Inventory inventory) {
-        super(GHOST_3X3_SCREEN, syncId);
-        checkSize(inventory, 9);
-        this.inventory = inventory;
-        this.world = playerInventory.player.getWorld();
-        inventory.onOpen(playerInventory.player);
+    @Override
+    public boolean stillValid(Player player) {
+        if (assembler == null) return player.level().isClientSide();
+        var pos = assembler.getBlockPos();
+        return player.level() == assembler.getLevel() && player.level().getBlockEntity(pos) == assembler
+            && player.isWithinBlockInteractionRange(pos, 4.0);
+    }
 
-        this.addSlot(new GhostSlotOutput(inventory,9,138,32,this));
-
-        for (int i = 0; i < 3; i++) {
-            for (int j = 0; j < 3; j++) {
-                this.addSlot(new GhostSlot(inventory, j + i * 3, 62 + j * 18, 14 + i * 18));
+    @Override
+    public void clicked(int slot, int button, ContainerInput input, Player player) {
+        if (!stillValid(player)) return;
+        if (slot < PREVIEW || slot >= FIRST_PLAYER_SLOT) {
+            if (input == ContainerInput.PICKUP || input == ContainerInput.CLONE || input == ContainerInput.QUICK_MOVE) {
+                super.clicked(slot, button, input, player);
             }
+            return;
         }
-        for (int i = 0; i < 3; i++) {
-            for (int j = 0; j < 9; j++) {
-                this.addSlot(new Slot(playerInventory, j + i * 9 + 9, 8 + j * 18, 84 + i * 18));
+        if (slot == PREVIEW) {
+            if (assembler != null && input == ContainerInput.PICKUP && getCarried().isEmpty()
+                && !display.getItem(PREVIEW).isEmpty()) {
+                assembler.selectGrid(List.of());
             }
+        } else if (input == ContainerInput.CLONE && player.hasInfiniteMaterials() && getCarried().isEmpty()) {
+            var template = display.getItem(slot);
+            setCarried(template.copyWithCount(template.getMaxStackSize()));
+        } else if (assembler != null && (input == ContainerInput.PICKUP || input == ContainerInput.QUICK_MOVE)
+            && (button == 0 || button == 1)) {
+            assembler.setSelectedStack(slot - FIRST_GRID_SLOT, getCarried());
         }
-        for (int i = 0; i < 9; i++) {
-            this.addSlot(new Slot(playerInventory, i, 8 + i * 18, 142));
-        }
     }
 
     @Override
-    public void onContentChanged(Inventory inventory) {
-        Ghost3x3ScreenHandler.updateRecipe(this.world,inventory);
-    }
-
-    @Override
-    public boolean canUse(PlayerEntity player) {
-        return this.inventory.canPlayerUse(player);
-    }
-
-    @Override
-    public ItemStack quickMove(PlayerEntity player, int slot) {
+    public ItemStack quickMoveStack(Player player, int slot) {
         return ItemStack.EMPTY;
     }
 
     @Override
-    public void onClosed(PlayerEntity player) {
-        super.onClosed(player);
-        this.inventory.onClose(player);
+    public void broadcastChanges() {
+        refreshDisplay();
+        super.broadcastChanges();
     }
 
-    @Override
-    public void onSlotClick(int slotIndex, int button, SlotActionType actionType, PlayerEntity player) {
-        if ((actionType != SlotActionType.CLONE && actionType != SlotActionType.PICKUP && actionType != SlotActionType.QUICK_MOVE) || button == -1) return;
-
-        if (slotIndex < 10 && slotIndex > 0){ // Ok cool, we are working in the Ghost Screen
-            // If we are in creative mode, copy the selected items
-            if (actionType == SlotActionType.CLONE && player.getAbilities().creativeMode && this.getCursorStack().isEmpty()) {
-                Slot slot3 = this.slots.get(slotIndex);
-                if (slot3.hasStack()) {
-                    ItemStack itemStack2 = slot3.getStack();
-                    this.setCursorStack(itemStack2.copyWithCount(itemStack2.getMaxCount()));
-                }
-            //else, just act as normal
-            } else {
-                var copy = this.getCursorStack().copy();
-                copy.setCount(1);
-                this.inventory.setStack(slotIndex-1,copy);
-                Ghost3x3ScreenHandler.updateRecipe(this.world,inventory);
+    private void refreshDisplay() {
+        if (assembler == null || !(assembler.getLevel() instanceof ServerLevel world)) return;
+        var recipes = world.recipeAccess().recipeMap();
+        boolean changed = recipes != shownRecipes;
+        for (int slot = FIRST_GRID_SLOT; slot < FIRST_PLAYER_SLOT; slot++) {
+            var selected = assembler.getSelectedStack(slot - FIRST_GRID_SLOT);
+            if (!ItemStack.matches(selected, display.getItem(slot))) {
+                display.setItem(slot, selected.copy());
+                changed = true;
             }
-        } else super.onSlotClick(slotIndex, button, actionType, player);
-    }
-
-    public static void updateRecipe(World world, Inventory inventory){
-        if (inventory instanceof DumbDumbInv ghostCrafting){
-            List<ItemStack> stacks = new ArrayList<>();
-            for (int i = 0; i < 9; i++){
-                stacks.add(ghostCrafting.getStack(i));
-            }
-            var container = CraftingRecipeInput.create(3, 3, stacks);
-
-
-            var recipeOpt = world.getRecipeManager().getFirstMatch(RecipeType.CRAFTING, container, world);
-            if (recipeOpt.isEmpty()){
-                ghostCrafting.setStack(9,ItemStack.EMPTY);
-                return;
-            }
-
-            var outputItem = recipeOpt.get().value().getResult(world.getRegistryManager());
-            ghostCrafting.setStack(9, outputItem);
         }
+        if (changed) {
+            shownRecipes = recipes;
+            display.setItem(PREVIEW, assembler.preview(world));
+        }
+    }
+
+    private final class DisplaySlot extends Slot {
+        DisplaySlot(int slot, int x, int y) {
+            super(display, slot, x, y);
+        }
+
+        @Override public boolean mayPlace(ItemStack stack) { return false; }
+        @Override public boolean mayPickup(Player player) { return false; }
     }
 }

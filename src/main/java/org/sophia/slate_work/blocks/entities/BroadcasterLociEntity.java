@@ -1,75 +1,45 @@
 package org.sophia.slate_work.blocks.entities;
 
+import at.petrak.hexcasting.api.block.HexBlockEntity;
 import at.petrak.hexcasting.api.casting.iota.Iota;
 import at.petrak.hexcasting.api.casting.iota.IotaType;
 import at.petrak.hexcasting.api.casting.iota.NullIota;
-import at.petrak.hexcasting.api.utils.NBTHelper;
-import com.mojang.serialization.Decoder;
-import com.mojang.serialization.Encoder;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.network.listener.ClientPlayPacketListener;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
-import net.minecraft.registry.RegistryWrapper;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockPos;
-import org.jetbrains.annotations.Nullable;
-import org.sophia.slate_work.misc.KnownBroadcasters;
-import org.sophia.slate_work.registries.SlateWorksBlockRegistry;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import org.sophia.slate_work.SlateWork;
 
-public class BroadcasterLociEntity extends BlockEntity {
-    private Iota iota;
+public final class BroadcasterLociEntity extends HexBlockEntity {
+    private Iota iota = new NullIota();
+
     public BroadcasterLociEntity(BlockPos pos, BlockState state) {
-        super(SlateWorksBlockRegistry.BROADCASTER_LOCI_ENTITY, pos, state);
-        iota = new NullIota();
+        super(SlateWork.BROADCASTER_ENTITY.get(), pos, state);
     }
 
-    public Iota getIota() {
-        if (iota != null) {
-            return iota;
-        }
-        return new NullIota();
+    public Iota getIota() { return iota; }
+
+    public void publish(ServerLevel world, Iota value) {
+        iota = value;
+        BroadcastLedger.publish(world, getBlockPos(), value);
+        sync();
     }
 
-    public void setIota(Iota iota){
-        KnownBroadcasters.INSTANCE.setBroadcaster(this, iota);
-        this.iota = iota;
-        this.markDirty();
+    @Override public void onLoad() {
+        super.onLoad();
+        if (level instanceof ServerLevel world) BroadcastLedger.publish(world, getBlockPos(), iota);
     }
 
-    @Override
-    protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.writeNbt(nbt, registries);
-        Encoder<Iota> encoder = IotaType.TYPED_CODEC;
-        nbt.put("iota", encoder.encodeStart(NbtOps.INSTANCE, this.iota).getOrThrow());
+    @Override public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (level instanceof ServerLevel world) BroadcastLedger.remove(world, pos);
     }
 
-    @Override
-    public void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.readNbt(nbt, registries);
-        Decoder<Iota> encoder = IotaType.TYPED_CODEC;
-        iota = encoder.decode(NbtOps.INSTANCE, NBTHelper.getCompound(nbt, "iota")).getOrThrow().getFirst();
+    @Override protected void loadModData(ValueInput input) {
+        iota = input.read("iota", IotaType.TYPED_CODEC).orElseGet(NullIota::new);
     }
 
-    @Override
-    public NbtCompound toInitialChunkDataNbt(RegistryWrapper.WrapperLookup registryLookup) {
-        var z = new NbtCompound();
-        this.writeNbt(z, registryLookup);
-        return z;
-    }
-
-    @Override
-    public @Nullable Packet<ClientPlayPacketListener> toUpdatePacket() {
-        return BlockEntityUpdateS2CPacket.create(this);
-    }
-
-    @Override
-    public void markDirty() {
-        super.markDirty();
-        this.getWorld().updateListeners(this.getPos(), this.getCachedState(), this.getCachedState(), Block.NOTIFY_ALL);
+    @Override protected void saveModData(ValueOutput output) {
+        output.store("iota", IotaType.TYPED_CODEC, iota);
     }
 }

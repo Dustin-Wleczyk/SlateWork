@@ -1,133 +1,110 @@
 package org.sophia.slate_work.item;
 
-import at.petrak.hexcasting.common.items.HexBaubleItem;
 import at.petrak.hexcasting.common.lib.HexSounds;
-import com.google.common.collect.HashMultimap;
-import com.google.common.collect.Multimap;
-import net.minecraft.component.type.AttributeModifierSlot;
-import net.minecraft.component.type.AttributeModifiersComponent;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.attribute.EntityAttribute;
-import net.minecraft.entity.attribute.EntityAttributeModifier;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.Equipment;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.ItemUsageContext;
-import net.minecraft.item.tooltip.TooltipType;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.text.Text;
-import net.minecraft.util.*;
-import net.minecraft.world.World;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
+import org.sophia.slate_work.SlateWork;
 import org.sophia.slate_work.blocks.impetus.ListeningImpetusEntity;
-import org.sophia.slate_work.registries.SlateWorksAttributeRegistry;
-import org.sophia.slate_work.registries.SlateWorksComponents;
 
 import java.util.List;
-import java.util.function.Function;
+import java.util.function.Consumer;
 
-import static org.sophia.slate_work.Slate_work.MOD_ID;
+public final class WhisperingStone extends Item {
+    public record Binding(String string, BlockPos pos, Identifier dimension) {
+        public static final Codec<Binding> CODEC = RecordCodecBuilder.create(i -> i.group(
+            Codec.STRING.fieldOf("string").forGetter(Binding::string),
+            BlockPos.CODEC.fieldOf("pos").forGetter(Binding::pos),
+            Identifier.CODEC.fieldOf("dim").forGetter(Binding::dimension)
+        ).apply(i, Binding::new));
 
-public class WhisperingStone extends Item implements HexBaubleItem, Equipment {
-    public WhisperingStone(Settings settings) {
-        super(settings);
+        public static final StreamCodec<ByteBuf, Binding> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.STRING_UTF8, Binding::string, BlockPos.STREAM_CODEC, Binding::pos,
+            Identifier.STREAM_CODEC, Binding::dimension, Binding::new);
+
+        public boolean isIn(Level level) { return dimension.equals(level.dimension().identifier()); }
     }
 
-    private static final Function<String, EntityAttributeModifier> FACTORY = (a) ->  new EntityAttributeModifier(
-            Identifier.of(MOD_ID, a),
-            1, EntityAttributeModifier.Operation.ADD_VALUE);
+    public WhisperingStone(Properties properties) { super(properties); }
 
-    public static final EntityAttributeModifier WHISPERING_HELD = FACTORY.apply("whispering_held");
-    public static final EntityAttributeModifier WHISPERING_WORN = FACTORY.apply("whispering_worn");
-    public static final EntityAttributeModifier HEXTENDED_HELD = FACTORY.apply("hextended_held");
-    public static final EntityAttributeModifier HEXTENDED_WORN = FACTORY.apply("hextended_worn");
-
-    public static final AttributeModifiersComponent MODIFIERS = AttributeModifiersComponent.builder()
-            .add(SlateWorksAttributeRegistry.WHISPERING, WHISPERING_HELD, AttributeModifierSlot.MAINHAND)
-            .add(SlateWorksAttributeRegistry.WHISPERING, WHISPERING_WORN, AttributeModifierSlot.ANY)
-            .build();
-
-    public static final AttributeModifiersComponent MODIFIERS_HEXTENDED = AttributeModifiersComponent.builder()
-            .add(SlateWorksAttributeRegistry.WHISPERING, WHISPERING_HELD, AttributeModifierSlot.MAINHAND)
-            .add(SlateWorksAttributeRegistry.WHISPERING, WHISPERING_WORN, AttributeModifierSlot.ANY)
-            .add(SlateWorksAttributeRegistry.WHISPERING_HEXTENDED, HEXTENDED_HELD, AttributeModifierSlot.MAINHAND)
-            .add(SlateWorksAttributeRegistry.WHISPERING_HEXTENDED, HEXTENDED_WORN, AttributeModifierSlot.ANY)
-            .build();
+    public static List<ItemStack> equipped(Player player) {
+        return List.of(player.getMainHandItem(), player.getOffhandItem(), player.getItemBySlot(EquipmentSlot.CHEST));
+    }
 
     @Override
-    public ActionResult useOnBlock(ItemUsageContext context) {
-        var world = context.getWorld();
-        if (!world.isClient()){
-            var stack = context.getStack();
-            var entity = world.getBlockEntity(context.getBlockPos());
-            if (entity instanceof ListeningImpetusEntity listening && !listening.isDefault()){
-                if (context.getPlayer() != null){
-                    context.getPlayer().playSoundToPlayer(HexSounds.ABACUS.value(), SoundCategory.PLAYERS,1f, 1f);
+    public InteractionResult useOn(UseOnContext use) {
+        var player = use.getPlayer();
+        var level = use.getLevel();
+        var stack = use.getItemInHand();
+        if (player != null && player.isShiftKeyDown() && stack.has(SlateWork.WHISPER_BINDING.get())) {
+            if (!level.isClientSide()) clear(level, player, stack);
+            return InteractionResult.SUCCESS;
+        }
+        if (level.getBlockEntity(use.getClickedPos()) instanceof ListeningImpetusEntity listener
+            && !listener.moniker().equals(ListeningImpetusEntity.DEFAULT)) {
+            if (!level.isClientSide()) {
+                stack.set(SlateWork.WHISPER_BINDING.get(), new Binding(listener.moniker(), use.getClickedPos(), level.dimension().identifier()));
+                level.playSound(null, use.getClickedPos(), HexSounds.ABACUS.value(), SoundSource.PLAYERS, 1f, 1f);
+            }
+            return InteractionResult.SUCCESS;
+        }
+        return InteractionResult.PASS;
+    }
+
+    @Override
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+        var stack = player.getItemInHand(hand);
+        var binding = stack.get(SlateWork.WHISPER_BINDING.get());
+        if (binding == null) return super.use(level, player, hand);
+
+        if (level instanceof ServerLevel server) {
+            if (player.isShiftKeyDown()) {
+                clear(level, player, stack);
+            } else if (binding.isIn(level)) {
+                var chunk = server.getChunkSource().getChunkNow(binding.pos().getX() >> 4, binding.pos().getZ() >> 4);
+                if (chunk != null && chunk.getBlockEntities().get(binding.pos()) instanceof ListeningImpetusEntity listener) {
+                    stack.set(SlateWork.WHISPER_BINDING.get(), new Binding(listener.moniker(), binding.pos(), binding.dimension()));
+                    level.playSound(null, player.blockPosition(), HexSounds.ABACUS_SHAKE.value(), SoundSource.PLAYERS, 1f, 1f);
                 }
-                stack.set(SlateWorksComponents.WHISPERING_STONE_COMPONENT, new SlateWorksComponents.WhisperingStoneComponent(
-                        listening.getString(),
-                        listening.getPos(),
-                        listening.getWorld().getRegistryKey().getValue()
-                ));
-                return ActionResult.SUCCESS;
-            }
-            if (context.getPlayer() != null && context.getPlayer().isSneaking() && stack.getComponents().contains(SlateWorksComponents.WHISPERING_STONE_COMPONENT)) {
-                context.getPlayer().playSoundToPlayer(HexSounds.ABACUS_SHAKE.value(), SoundCategory.PLAYERS,1f, 1f);
-                stack.remove(SlateWorksComponents.WHISPERING_STONE_COMPONENT);
-                return ActionResult.SUCCESS;
             }
         }
-        return ActionResult.PASS;
+        return InteractionResult.SUCCESS;
+    }
+
+    private static void clear(Level level, Player player, ItemStack stack) {
+        stack.remove(SlateWork.WHISPER_BINDING.get());
+        level.playSound(null, player.blockPosition(), HexSounds.ABACUS_SHAKE.value(), SoundSource.PLAYERS, 1f, 1f);
     }
 
     @Override
-    public TypedActionResult<ItemStack> use(World world, PlayerEntity user, Hand hand) {
-        if (!world.isClient){
-            var stack = user.getStackInHand(hand);
-            SlateWorksComponents.WhisperingStoneComponent component =
-                    stack.getComponents().getOrDefault(SlateWorksComponents.WHISPERING_STONE_COMPONENT, null);
-
-            if (component != null && world.getBlockEntity(component.pos()) instanceof ListeningImpetusEntity listening){
-                stack.set(SlateWorksComponents.WHISPERING_STONE_COMPONENT, new SlateWorksComponents.WhisperingStoneComponent(
-                        listening.getString(),
-                        listening.getPos(),
-                        listening.getWorld().getRegistryKey().getValue()
-                ));
-
-            } else {
-                stack.remove(SlateWorksComponents.WHISPERING_STONE_COMPONENT);
-            }
-            return TypedActionResult.pass(stack);
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
+                                Consumer<Component> tooltip, TooltipFlag flags) {
+        var binding = stack.get(SlateWork.WHISPER_BINDING.get());
+        if (binding == null) {
+            tooltip.accept(Component.translatable("item.slate_work.whispering_stone.no_cords").withStyle(ChatFormatting.RED));
+            return;
         }
-        return super.use(world, user, hand);
-    }
-
-    @Override
-    public void appendTooltip(ItemStack stack, TooltipContext context, List<Text> tooltip, TooltipType type) {
-        SlateWorksComponents.WhisperingStoneComponent component = stack.getOrDefault(SlateWorksComponents.WHISPERING_STONE_COMPONENT, null);
-
-        if (component != null){
-            tooltip.add(Text.translatable("item.slate_work.whispering_stone.string").append(
-                    Text.literal(component.string()).formatted(Formatting.LIGHT_PURPLE, Formatting.BOLD)
-            ));
-            tooltip.add(Text.translatable("item.slate_work.whispering_stone.cords").append(
-                    Text.literal("(").append(component.pos().toShortString()).append(")").formatted(Formatting.RED)
-            ));
-        } else {
-            tooltip.add(Text.translatable("item.slate_work.whispering_stone.no_cords").formatted(Formatting.RED));
-        }
-    }
-
-    @Override
-    public Multimap<RegistryEntry<EntityAttribute>, EntityAttributeModifier> getHexBaubleAttrs(ItemStack stack) {
-        Multimap<RegistryEntry<EntityAttribute>, EntityAttributeModifier> out = HashMultimap.create();
-        out.put(SlateWorksAttributeRegistry.WHISPERING, WHISPERING_WORN);
-        return out;
-    }
-
-    @Override
-    public EquipmentSlot getSlotType() {
-        return EquipmentSlot.CHEST;
+        tooltip.accept(Component.translatable("item.slate_work.whispering_stone.string")
+            .append(Component.literal(binding.string()).withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)));
+        tooltip.accept(Component.translatable("item.slate_work.whispering_stone.cords")
+            .append(Component.literal("(" + binding.pos().toShortString() + ")").withStyle(ChatFormatting.RED)));
     }
 }

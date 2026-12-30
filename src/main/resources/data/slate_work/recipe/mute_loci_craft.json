@@ -2,12 +2,8 @@
   "type": "minecraft:crafting_shapeless",
   "category": "redstone",
   "ingredients": [
-    {
-      "tag": "minecraft:wool"
-    },
-    {
-      "item": "hexcasting:slate"
-    }
+    "#minecraft:wool",
+    "hexcasting:slate"
   ],
   "result": {
     "id": "slate_work:mute_loci"

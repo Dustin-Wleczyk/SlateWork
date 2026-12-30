@@ -3,116 +3,70 @@ package org.sophia.slate_work.blocks;
 import at.petrak.hexcasting.api.block.circle.BlockCircleComponent;
 import at.petrak.hexcasting.api.casting.eval.env.CircleCastEnv;
 import at.petrak.hexcasting.api.casting.eval.vm.CastingImage;
+import at.petrak.hexcasting.api.casting.mishaps.MishapInvalidIota;
+import at.petrak.hexcasting.api.casting.mishaps.MishapNotEnoughArgs;
 import at.petrak.hexcasting.api.casting.mishaps.MishapOthersName;
-import net.minecraft.block.BlockEntityProvider;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.shape.VoxelShape;
-import net.minecraft.util.shape.VoxelShapes;
-import net.minecraft.world.BlockView;
-import net.minecraft.world.World;
-import org.jetbrains.annotations.Nullable;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.sophia.slate_work.blocks.entities.BroadcasterLociEntity;
-import org.sophia.slate_work.casting.mishap.MishapSpellCircleInvalidIota;
-import org.sophia.slate_work.casting.mishap.MishapSpellCircleNotEnoughArgs;
-import org.sophia.slate_work.misc.KnownBroadcasters;
 
 import java.util.EnumSet;
 
-public class BroadcasterLoci extends BlockCircleComponent implements BlockEntityProvider {
-    public BroadcasterLoci(Settings p_49795_) {
-        super(p_49795_);
-        this.setDefaultState(this.stateManager.getDefaultState().with(ENERGIZED, false));
+public final class BroadcasterLoci extends BlockCircleComponent implements EntityBlock {
+    private static final VoxelShape SHAPE = Shapes.or(box(0, 0, 0, 16, 3, 16), box(0, 3, 0, 4, 9, 4),
+        box(12, 3, 0, 16, 9, 4), box(0, 3, 12, 4, 9, 16), box(12, 3, 12, 16, 9, 16),
+        box(0, 9, 0, 16, 12, 16), box(7, 0, 7, 9, 9, 9));
+
+    public BroadcasterLoci(Properties properties) {
+        super(properties);
+        registerDefaultState(stateDefinition.any().setValue(ENERGIZED, false));
     }
 
     @Override
-    public Direction normalDir(BlockPos blockPos, BlockState blockState, World world, int i) {
-        return Direction.UP;
-    }
-
-    @Override
-    public float particleHeight(BlockPos blockPos, BlockState blockState, World world) {
-        return 0;
-    }
-
-    @Override
-    public ControlFlow acceptControlFlow(CastingImage castingImage, CircleCastEnv circleCastEnv, Direction direction, BlockPos blockPos, BlockState blockState, ServerWorld serverWorld) {
-        if (serverWorld.getBlockEntity(blockPos) instanceof BroadcasterLociEntity entity){
-            var stack = castingImage.getStack();
-
-            if (stack.isEmpty()) { // Feels silly, but this is what Hex does
-                this.fakeThrowMishap(
-                        blockPos, blockState, castingImage, circleCastEnv,
-                        new MishapSpellCircleNotEnoughArgs(1,0, blockPos));
-                return new ControlFlow.Stop();
-            }
-            var iota = stack.last();
-
-            if (iota.size() > 1){ // Don't want to store "complex" iotas, like lists and Jumps
-                this.fakeThrowMishap(blockPos, blockState, castingImage, circleCastEnv,
-                        MishapSpellCircleInvalidIota.of(iota, 0,"simpler_iota", blockPos));
-                return new ControlFlow.Stop();
-            }
-            var truename = MishapOthersName.getTrueNameMishapFromDatum(circleCastEnv.getWorld(), iota, null);
-            if (truename != null){
-                this.fakeThrowMishap(blockPos, blockState, castingImage, circleCastEnv,
-                        truename);
-                return new ControlFlow.Stop();
-            }
-
-            entity.setIota(iota);
-
-            var exitDirsSet = this.possibleExitDirections(blockPos, blockState, serverWorld);
-            exitDirsSet.remove(direction.getOpposite());
-            var exits = exitDirsSet.stream().map((dir) -> this.exitPositionFromDirection(blockPos, dir)).toList();
-
-            return new ControlFlow.Continue(castingImage.copy(
-                    stack.init(), castingImage.getParenCount(), castingImage.getParenthesized(), castingImage.getEscapeNext(),
-                    castingImage.getSimulateNext(), castingImage.getOpsConsumed(), castingImage.getComponents()
-            ), exits);
+    public ControlFlow acceptControlFlow(CastingImage image, CircleCastEnv env, Direction incoming, BlockPos pos,
+                                         BlockState state, ServerLevel world) {
+        if (!(world.getBlockEntity(pos) instanceof BroadcasterLociEntity door)) return new ControlFlow.Stop();
+        var stack = image.getStack();
+        if (stack.isEmpty()) {
+            fakeThrowMishap(pos, state, image, env, new MishapNotEnoughArgs(1, 0));
+            return new ControlFlow.Stop();
         }
-        return new ControlFlow.Stop();
+        var value = stack.getLast();
+        if (value.size() > 1) {
+            fakeThrowMishap(pos, state, image, env, MishapInvalidIota.of(value, 0, "simpler_iota"));
+            return new ControlFlow.Stop();
+        }
+        var trueName = MishapOthersName.getTrueNameMishapFromDatum(world, value, null);
+        if (trueName != null) {
+            fakeThrowMishap(pos, state, image, env, trueName);
+            return new ControlFlow.Stop();
+        }
+        door.publish(world, value);
+        var exits = possibleExitDirections(pos, state, world);
+        exits.remove(incoming.getOpposite());
+        return new ControlFlow.Continue(image.copy(stack.dropRight(1), image.getParenCount(), image.getParenthesized(),
+            image.getEscapeNext(), image.getSimulateNext(), image.getOpsConsumed(), image.getComponents()),
+            exits.stream().map(direction -> exitPositionFromDirection(pos, direction)).toList());
     }
 
-    @Override
-    public boolean canEnterFromDirection(Direction direction, BlockPos blockPos, BlockState blockState, ServerWorld serverWorld) {
+    @Override public BroadcasterLociEntity newBlockEntity(BlockPos pos, BlockState state) { return new BroadcasterLociEntity(pos, state); }
+    @Override public Direction normalDir(BlockPos pos, BlockState state, Level world, int depth) { return Direction.UP; }
+    @Override public float particleHeight(BlockPos pos, BlockState state, Level world) { return 0; }
+    @Override public boolean canEnterFromDirection(Direction direction, BlockPos pos, BlockState state, ServerLevel world) {
         return direction != Direction.DOWN;
     }
-
-    @Override
-    public EnumSet<Direction> possibleExitDirections(BlockPos blockPos, BlockState blockState, World world) {
-        EnumSet<Direction> z = EnumSet.allOf(Direction.class);
-        z.remove(Direction.UP);
-        return z;
+    @Override public EnumSet<Direction> possibleExitDirections(BlockPos pos, BlockState state, Level world) {
+        var exits = EnumSet.allOf(Direction.class);
+        exits.remove(Direction.UP);
+        return exits;
     }
-
-    @Override
-    public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return VoxelShapes.union(
-                createCuboidShape(0,0,0,16,3,16),
-                createCuboidShape(0,3,0,4,9,4),
-                createCuboidShape(12,3,0,16,9,4),
-                createCuboidShape(0,3,12,4,9,16),
-                createCuboidShape(12,3,12,16,9,16),
-                createCuboidShape(0,9,0,16,12,16),
-                createCuboidShape(7,0,7,9,9,9)
-        );
-    }
-
-    @Override
-    public void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
-         if (!state.isOf(newState.getBlock()) && world.getBlockEntity(pos) instanceof BroadcasterLociEntity broadcaster){
-            KnownBroadcasters.INSTANCE.removeBroadcaster(broadcaster);
-        }
-        super.onStateReplaced(state, world, pos, newState, moved);
-    }
-
-    @Override
-    public @Nullable BlockEntity createBlockEntity(BlockPos pos, BlockState state) {
-        return new BroadcasterLociEntity(pos, state);
-    }
+    @Override protected VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) { return SHAPE; }
 }

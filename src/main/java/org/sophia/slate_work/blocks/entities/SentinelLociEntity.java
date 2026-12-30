@@ -1,83 +1,39 @@
 package org.sophia.slate_work.blocks.entities;
 
-import at.petrak.hexcasting.api.casting.ParticleSpray;
-import at.petrak.hexcasting.api.pigment.FrozenPigment;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.network.listener.ClientPlayPacketListener;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
-import net.minecraft.registry.RegistryWrapper;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.Util;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-import org.jetbrains.annotations.Nullable;
-import org.sophia.slate_work.registries.SlateWorksBlockRegistry;
+import at.petrak.hexcasting.api.block.HexBlockEntity;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.Vec3;
+import org.sophia.slate_work.SlateWork;
 
-import static org.sophia.slate_work.blocks.AbstractSlate.FACING;
-
-public class SentinelLociEntity extends BlockEntity {
-    private Vec3d pos = this.getPos().toCenterPos();
+public final class SentinelLociEntity extends HexBlockEntity {
+    private Vec3 sentPos;
 
     public SentinelLociEntity(BlockPos pos, BlockState state) {
-        super(SlateWorksBlockRegistry.SENTINEL_LOCI_ENTITY, pos, state);
+        super(SlateWork.SENTINEL_ENTITY.get(), pos, state);
+        sentPos = Vec3.atCenterOf(pos);
     }
 
-    @Override
-    public NbtCompound toInitialChunkDataNbt(RegistryWrapper.WrapperLookup registries) {
-        var z = new NbtCompound();
-        this.writeNbt(z, registries);
-        return z;
+    public Vec3 getSentPos() { return sentPos; }
+
+    public void moveTo(Vec3 next) {
+        if (next.equals(sentPos)) return;
+        sentPos = next;
+        sync();
     }
 
-    @Override
-    public @Nullable Packet<ClientPlayPacketListener> toUpdatePacket() {
-        return BlockEntityUpdateS2CPacket.create(this);
+    @Override protected void loadModData(ValueInput input) {
+        Vec3 center = Vec3.atCenterOf(getBlockPos());
+        Vec3 saved = new Vec3(input.getDoubleOr("xSent", center.x), input.getDoubleOr("ySent", center.y),
+                input.getDoubleOr("zSent", center.z));
+        sentPos = Double.isFinite(saved.x) && Double.isFinite(saved.y) && Double.isFinite(saved.z) ? saved : center;
     }
 
-    @Override
-    public void markDirty() {
-        super.markDirty();
-        this.getWorld().updateListeners(this.getPos(), this.getCachedState(), this.getCachedState(), Block.NOTIFY_ALL);
-    }
-
-    // Need to make name it this or else it tries to Override the method in BlockEntity
-    public Vec3d getSentPos() {
-        return pos;
-    }
-
-    public void setSentPos(Vec3d pos) {
-        this.pos = pos;
-        this.markDirty();
-        if (this.world instanceof ServerWorld world){
-            var facing = new Vec3d(this.getCachedState().get(FACING).getOpposite().getUnitVector());
-            ParticleSpray sprayDown = new ParticleSpray(this.getPos().toCenterPos().add(facing.multiply(.1f)), facing, 0.1d, (Math.PI /  4), 15);
-            sprayDown.sprayParticles(world, new FrozenPigment(new ItemStack((SlateWorksBlockRegistry.ALLAY_PIGMENT)), Util.NIL_UUID));
-
-            ParticleSpray sprayUp = new ParticleSpray(this.getPos().toCenterPos().add(facing.multiply(.1f)), facing.multiply(-1), 0.1d, (Math.PI /  4), 15);
-            sprayUp.sprayParticles(world, new FrozenPigment(new ItemStack((SlateWorksBlockRegistry.ALLAY_PIGMENT)), Util.NIL_UUID));
-        }
-    }
-
-    @Override
-    public void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        this.pos = new Vec3d(
-                nbt.getDouble("xSent"),
-                nbt.getDouble("ySent"),
-                nbt.getDouble("zSent")
-        );
-        super.readNbt(nbt, registries);
-    }
-
-    @Override
-    protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        nbt.putDouble("xSent", this.pos.x);
-        nbt.putDouble("ySent", this.pos.y);
-        nbt.putDouble("zSent", this.pos.z);
-        super.writeNbt(nbt, registries);
+    @Override protected void saveModData(ValueOutput output) {
+        output.putDouble("xSent", sentPos.x);
+        output.putDouble("ySent", sentPos.y);
+        output.putDouble("zSent", sentPos.z);
     }
 }

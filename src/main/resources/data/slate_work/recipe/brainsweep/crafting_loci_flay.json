@@ -10,10 +10,5 @@
     "minLevel": 2,
     "profession": "minecraft:librarian"
   },
-  "result": {
-    "Name": "slate_work:crafting_loci",
-    "Properties": {
-      "energized": "false"
-    }
-  }
+  "result": "slate_work:crafting_loci"
 }

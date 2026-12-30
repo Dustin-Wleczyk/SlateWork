@@ -2,79 +2,58 @@ package org.sophia.slate_work.blocks;
 
 import at.petrak.hexcasting.api.casting.eval.env.CircleCastEnv;
 import at.petrak.hexcasting.api.casting.eval.vm.CastingImage;
+import at.petrak.hexcasting.api.casting.mishaps.MishapNotEnoughMedia;
 import at.petrak.hexcasting.api.misc.MediaConstants;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.shape.VoxelShape;
-import net.minecraft.util.shape.VoxelShapes;
-import net.minecraft.world.BlockView;
-import org.sophia.slate_work.casting.mishap.MishapSpellCircleMedia;
-import org.sophia.slate_work.registries.SlateWorksImageComponents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import org.sophia.slate_work.SlateWork;
 
-public class AcceleratorLoci extends AbstractSlate {
-    public static final int accel = 13;
-    private static final double THICKNESS = 6;
-    private static final VoxelShape DOWN_AB = VoxelShapes.union(
-            Block.createCuboidShape(0, 0, 0, 16, THICKNESS, 16),
-            Block.createCuboidShape(1,1,1,15,11,15));
-    private static final VoxelShape UP_AB = VoxelShapes.union(
-            Block.createCuboidShape(0, 16 - THICKNESS, 0, 16, 16, 16),
-            Block.createCuboidShape(1,5,1,15,15,15));
-    private static final VoxelShape EAST_AB = VoxelShapes.union(
-            Block.createCuboidShape(0, 0, 0, THICKNESS, 16, 16),
-            Block.createCuboidShape(5,1,1,11,15,15));
-    private static final VoxelShape WEST_AB = VoxelShapes.union(
-            Block.createCuboidShape(16 - THICKNESS, 0, 0, 16, 16, 16),
-            Block.createCuboidShape(5,1,1,15,15,15));
-    private static final VoxelShape NORTH_AB = VoxelShapes.union(
-            Block.createCuboidShape(0, 0, 16 - THICKNESS, 16, 16, 16),
-            Block.createCuboidShape(1,1,5,15,15,15));
-    private static final VoxelShape SOUTH_AB = VoxelShapes.union(
-            Block.createCuboidShape(0, 0, 0, 16, 16, THICKNESS),
-            Block.createCuboidShape(1,1,1,15,15,11));
+import static net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING;
 
-    public AcceleratorLoci(Settings p_49795_) {
-        super(p_49795_);
+public final class AcceleratorLoci extends MountedLocus {
+    private static final int BOOST = 13;
+    private static final long BASE_COST = 2 * MediaConstants.DUST_UNIT;
+    private static final VoxelShape FLOOR = Shapes.or(box(0, 0, 0, 16, 6, 16), box(1, 1, 1, 15, 11, 15));
+    private static final VoxelShape CEILING = Shapes.or(box(0, 10, 0, 16, 16, 16), box(1, 5, 1, 15, 15, 15));
+    private static final VoxelShape EAST = Shapes.or(box(0, 0, 0, 6, 16, 16), box(5, 1, 1, 11, 15, 15));
+    private static final VoxelShape WEST = Shapes.or(box(10, 0, 0, 16, 16, 16), box(5, 1, 1, 15, 15, 15));
+    private static final VoxelShape NORTH = Shapes.or(box(0, 0, 10, 16, 16, 16), box(1, 1, 5, 15, 15, 15));
+    private static final VoxelShape SOUTH = Shapes.or(box(0, 0, 0, 16, 16, 6), box(1, 1, 1, 15, 15, 11));
+
+    public AcceleratorLoci(Properties properties) {
+        super(properties);
     }
 
     @Override
-    public VoxelShape getOutlineShape(BlockState pState, BlockView pLevel, BlockPos pPos, ShapeContext pContext) {
-        return switch (pState.get(FACING)){
-            case NORTH -> NORTH_AB;
-            case SOUTH -> SOUTH_AB;
-            case WEST -> WEST_AB;
-            case EAST -> EAST_AB;
-            case UP -> DOWN_AB;
-            case DOWN -> UP_AB;
-        };
-    }
-
-    @Override
-    public ControlFlow acceptControlFlow(CastingImage imageIn, CircleCastEnv env, Direction enterDir, BlockPos pos, BlockState bs, ServerWorld world) {
-        var speed = imageIn.getComponent(SlateWorksImageComponents.ACCELERATOR_LOCI);
-        if (speed == null){
-            speed = 0;
-        }
-
-        long cost = (MediaConstants.DUST_UNIT*2)*Math.max(1, (speed*speed)/accel);
-        var extracted = env.extractMedia(cost, false);
-        if (0L != extracted) {
-            this.fakeThrowMishap(
-                    pos, bs, imageIn, env,
-                    new MishapSpellCircleMedia(extracted, pos)
-            );
+    public ControlFlow acceptControlFlow(CastingImage image, CircleCastEnv env, Direction incoming, BlockPos pos,
+                                         BlockState state, ServerLevel world) {
+        var component = SlateWork.ACCELERATION.get();
+        var stored = image.getComponent(component);
+        int remaining = stored == null ? 0 : stored;
+        long scale = Math.max(1, (long) remaining * remaining / BOOST);
+        long cost = Math.min(scale, Long.MAX_VALUE / BASE_COST) * BASE_COST;
+        if (env.extractMedia(cost, true) > 0 || env.extractMedia(cost, false) > 0) {
+            fakeThrowMishap(pos, state, image, env, new MishapNotEnoughMedia(cost));
             return new ControlFlow.Stop();
         }
+        int next = remaining + Math.min(BOOST, Integer.MAX_VALUE - remaining);
+        return continueFrom(image.withComponent(component, next), incoming, pos, state, world);
+    }
 
-        imageIn = imageIn.withComponent(SlateWorksImageComponents.ACCELERATOR_LOCI, speed+accel);
-        var exitDirsSet = this.possibleExitDirections(pos, bs, world);
-        exitDirsSet.remove(enterDir.getOpposite());
-        var exitDirs = exitDirsSet.stream().map((dir) -> this.exitPositionFromDirection(pos, dir)).toList();
-        return new ControlFlow.Continue(imageIn.copy(imageIn.getStack(), imageIn.getParenCount(),
-                imageIn.getParenthesized(), imageIn.getEscapeNext(),imageIn.getSimulateNext(), imageIn.getOpsConsumed(), imageIn.getComponents()), exitDirs);
+    @Override protected VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
+        return switch (state.getValue(FACING)) {
+            case UP -> FLOOR;
+            case DOWN -> CEILING;
+            case NORTH -> NORTH;
+            case SOUTH -> SOUTH;
+            case EAST -> EAST;
+            case WEST -> WEST;
+        };
     }
 }

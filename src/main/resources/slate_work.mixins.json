@@ -1,25 +1,19 @@
 {
   "required": true,
-  "minVersion": "0.8",
   "package": "org.sophia.slate_work.mixins",
-  "compatibilityLevel": "JAVA_17",
+  "compatibilityLevel": "JAVA_25",
   "mixins": [
+    "CircleExecutionAccess",
+    "CircleWaveSoundMixin",
+    "CircleCastSoundMixin",
+    "CircleSpeedMixin",
+    "ImpetusScheduleMixin",
+    "MacroSlateMixin",
     "MixinAkashicLoci",
-    "MixinBlockEntityAbstractImpetus",
-    "MixinBlockSlate",
-    "MixinCastEnv",
-    "MixinCircleComponent",
-    "MixinCircleEnv",
-    "MixinCircleExec",
-    "MixinCircleExecInvoker",
-    "MixinHahaWearAllCircleBlocks",
-    "MixinICircleComponent",
-    "MixinPlayer"
+    "HotbarCircleMixin",
+    "HotbarWithdrawalMixin"
   ],
   "injectors": {
     "defaultRequire": 1
-  },
-  "overwrites": {
-    "requireAnnotations": true
   }
 }
